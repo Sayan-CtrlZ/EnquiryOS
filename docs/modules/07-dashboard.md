@@ -1,6 +1,6 @@
 # Module 07 — Give Staff a Daily Workspace
 
-*Status: Not Started | Prerequisite: Module 06 | Target Schedule: Week 6*
+*Status: Completed | Prerequisite: Module 06 | Target Schedule: Week 6*
 *Reference: `EnquiryOS_PRD.pdf`, Page 9.*
 
 ---
