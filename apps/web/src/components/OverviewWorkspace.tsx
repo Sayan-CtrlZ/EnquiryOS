@@ -22,6 +22,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ApiRequestError, fetchOverviewDashboard } from "../services/api";
+import {
+  fingerprintData,
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  getTabState,
+  setCachedEntry,
+  setTabState,
+} from "../services/workspaceCache";
+import { OverviewQueueSkeleton } from "./WorkspaceSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import type {
   AuthSessionResponse,
   OverviewDashboardResponse,
@@ -59,45 +70,143 @@ export function OverviewWorkspace({
   onAuthInvalid,
   onOpenTicket,
 }: OverviewWorkspaceProps) {
-  const [bucket, setBucket] = useState<string>("all");
-  const [ownerFilter, setOwnerFilter] = useState<string>("all");
-  const [channelFilter, setChannelFilter] = useState<string>("all");
-  const [dateFrom, setDateFrom] = useState<string>("");
-  const [dateTo, setDateTo] = useState<string>("");
-  const [search, setSearch] = useState<string>("");
+  const scope = getScope(session);
+  const [bucket, setBucketState] = useState<string>(() =>
+    getTabState(scope, "overview:bucket", "all", { cookieKey: "overviewBucket" }),
+  );
+  const [ownerFilter, setOwnerFilterState] = useState<string>(() =>
+    getTabState(scope, "overview:owner", "all", { cookieKey: "overviewOwner" }),
+  );
+  const [channelFilter, setChannelFilterState] = useState<string>(() =>
+    getTabState(scope, "overview:channel", "all", { cookieKey: "overviewChannel" }),
+  );
+  const [dateFrom, setDateFromState] = useState<string>(() =>
+    getTabState(scope, "overview:dateFrom", ""),
+  );
+  const [dateTo, setDateToState] = useState<string>(() =>
+    getTabState(scope, "overview:dateTo", ""),
+  );
+  const [search, setSearchState] = useState<string>(() =>
+    getTabState(scope, "overview:search", ""),
+  );
 
-  const [data, setData] = useState<OverviewDashboardResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  function setBucket(val: string) {
+    setBucketState(val);
+    setTabState(scope, "overview:bucket", val, { cookieKey: "overviewBucket" });
+  }
+  function setOwnerFilter(val: string) {
+    setOwnerFilterState(val);
+    setTabState(scope, "overview:owner", val, { cookieKey: "overviewOwner" });
+  }
+  function setChannelFilter(val: string) {
+    setChannelFilterState(val);
+    setTabState(scope, "overview:channel", val, { cookieKey: "overviewChannel" });
+  }
+  function setDateFrom(val: string) {
+    setDateFromState(val);
+    setTabState(scope, "overview:dateFrom", val);
+  }
+  function setDateTo(val: string) {
+    setDateToState(val);
+    setTabState(scope, "overview:dateTo", val);
+  }
+  function setSearch(val: string) {
+    setSearchState(val);
+    setTabState(scope, "overview:search", val);
+  }
+
+  const cacheKey = `overview:${bucket}:${ownerFilter}:${channelFilter}:${search.trim()}:${dateFrom}:${dateTo}`;
+  const [data, setData] = useState<OverviewDashboardResponse | null>(
+    () =>
+      getCachedEntry<OverviewDashboardResponse>(scope, cacheKey, {
+        allowBrowser: "session",
+      })?.data ?? null,
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () =>
+      databaseReady &&
+      !getCachedEntry<OverviewDashboardResponse>(scope, cacheKey, {
+        allowBrowser: "session",
+      }),
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [focusedIdx, setFocusedIdx] = useState<number>(0);
 
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const requestSeqRef = useRef<number>(0);
 
-  const loadOverview = useCallback(async () => {
-    if (!databaseReady) return;
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetchOverviewDashboard({
-        bucket,
-        owner_id: ownerFilter,
-        channel: channelFilter,
-        search,
-        date_from: dateFrom || undefined,
-        date_to: dateTo || undefined,
+  const loadOverview = useCallback(
+    async (force = false) => {
+      if (!databaseReady) return;
+      const seq = ++requestSeqRef.current;
+      const plan = getFetchPlan<OverviewDashboardResponse>(scope, cacheKey, force, {
+        allowBrowser: "session",
       });
-      setData(res);
-      setFocusedIdx(0);
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) {
-        onAuthInvalid();
+
+      if (plan.cached) {
+        const cachedData = plan.cached.data;
+        setData((prev) =>
+          prev && fingerprintData(prev) === plan.cached?.fingerprint ? prev : cachedData,
+        );
+      }
+
+      if (plan.skipNetwork) {
+        setIsLoading(false);
+        setErrorMsg(null);
         return;
       }
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load overview metrics.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [bucket, channelFilter, databaseReady, dateFrom, dateTo, onAuthInvalid, ownerFilter, search]);
+
+      if (!plan.silentBackground) {
+        setIsLoading(true);
+      }
+      setErrorMsg(null);
+      try {
+        const res = await fetchOverviewDashboard({
+          bucket,
+          owner_id: ownerFilter,
+          channel: channelFilter,
+          search,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+        });
+        if (seq !== requestSeqRef.current) return;
+        const newFp = setCachedEntry(scope, cacheKey, res, {
+          persistBrowser: "session",
+        });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          setData(res);
+        }
+        setFocusedIdx(0);
+      } catch (err) {
+        if (seq !== requestSeqRef.current) return;
+        if (err instanceof ApiRequestError && err.status === 401) {
+          onAuthInvalid();
+          return;
+        }
+        if (!plan.cached) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load overview metrics.",
+          );
+        }
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [
+      bucket,
+      cacheKey,
+      channelFilter,
+      databaseReady,
+      dateFrom,
+      dateTo,
+      onAuthInvalid,
+      ownerFilter,
+      scope,
+      search,
+    ],
+  );
 
   useEffect(() => {
     void loadOverview();
@@ -155,7 +264,7 @@ export function OverviewWorkspace({
             variant="outline"
             size="sm"
             disabled={isLoading}
-            onClick={() => void loadOverview()}
+            onClick={() => void loadOverview(true)}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -177,7 +286,7 @@ export function OverviewWorkspace({
             <Inbox className="h-3.5 w-3.5" />
           </div>
           <div className="mt-2 font-mono-tabular text-2xl font-semibold text-foreground">
-            {data ? data.counts.total : "—"}
+            {data ? data.counts.total : isLoading ? <Skeleton className="h-8 w-12" /> : "—"}
           </div>
           <span className="mt-1 text-[11px] text-muted-foreground">
             {bucket === "all" ? "Showing all matches" : "Click to clear bucket"}
@@ -203,7 +312,7 @@ export function OverviewWorkspace({
                 <Icon className="h-3.5 w-3.5" />
               </div>
               <div className="mt-2 font-mono-tabular text-2xl font-semibold text-foreground">
-                {data ? val : "—"}
+                {data ? val : isLoading ? <Skeleton className="h-8 w-12" /> : "—"}
               </div>
               <span className="mt-1 text-[11px] text-muted-foreground">
                 {active ? "Active filter" : card.hint}
@@ -302,7 +411,7 @@ export function OverviewWorkspace({
           <AlertTitle className="text-xs font-semibold">Failed to load overview</AlertTitle>
           <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>{errorMsg}</span>
-            <Button type="button" size="xs" variant="outline" onClick={() => void loadOverview()}>
+            <Button type="button" size="xs" variant="outline" onClick={() => void loadOverview(true)}>
               Retry
             </Button>
           </AlertDescription>
@@ -311,21 +420,35 @@ export function OverviewWorkspace({
 
       {/* Queue List */}
       <div className="space-y-2">
+        <div
+          className={`h-1 w-full rounded-full transition-opacity duration-150 ${
+            isLoading && data !== null ? "skeleton-shimmer opacity-100" : "opacity-0"
+          }`}
+          aria-hidden="true"
+        />
+
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            Queue Results ({data?.items.length ?? 0}) · Use ↑ / ↓ and Enter to open a ticket
-          </span>
-          {data ? (
-            <span className="font-mono-tabular">
-              As of {new Date(data.as_of).toLocaleTimeString()}
-            </span>
-          ) : null}
+          {isLoading && !data ? (
+            <>
+              <Skeleton className="h-3.5 w-60" />
+              <Skeleton className="h-3.5 w-24" />
+            </>
+          ) : (
+            <>
+              <span>
+                Queue Results ({data?.items.length ?? 0}) · Use ↑ / ↓ and Enter to open a ticket
+              </span>
+              {data ? (
+                <span className="font-mono-tabular">
+                  As of {new Date(data.as_of).toLocaleTimeString()}
+                </span>
+              ) : null}
+            </>
+          )}
         </div>
 
         {isLoading && !data ? (
-          <div className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
-            Loading workspace overview...
-          </div>
+          <OverviewQueueSkeleton count={4} />
         ) : data && data.items.length === 0 ? (
           <div className="space-y-3 rounded-xl border border-dashed p-8 text-center">
             <p className="text-sm font-medium text-foreground">No matching enquiries</p>
@@ -337,7 +460,13 @@ export function OverviewWorkspace({
             </Button>
           </div>
         ) : (
-          <div className="space-y-2" role="listbox" aria-label="Overview enquiry queue">
+          <div
+            className={`space-y-2 transition-opacity duration-150 ${
+              isLoading && data !== null ? "opacity-65" : "opacity-100"
+            }`}
+            role="listbox"
+            aria-label="Overview enquiry queue"
+          >
             {(data?.items ?? []).map((item, idx) => (
               <button
                 key={item.id}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Columns3,
@@ -25,6 +25,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiRequestError, fetchOverviewDashboard, patchTicket } from "../services/api";
+import { PipelineSkeleton } from "./WorkspaceSkeletons";
+import {
+  fingerprintData,
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  getTabState,
+  setCachedEntry,
+  setTabState,
+} from "../services/workspaceCache";
 import type {
   AuthSessionResponse,
   OverviewDashboardResponse,
@@ -50,34 +60,109 @@ const STAGES: Array<{ key: TicketStage; label: string }> = [
 
 export function PipelineWorkspace({
   databaseReady,
+  session,
   onAuthInvalid,
   onOpenTicket,
 }: PipelineWorkspaceProps) {
-  const [viewMode, setViewMode] = useState<"table" | "board">("table");
-  const [search, setSearch] = useState<string>("");
-  const [stageFilter, setStageFilter] = useState<string>("all");
-  const [data, setData] = useState<OverviewDashboardResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const scope = getScope(session);
+  const [viewMode, setViewModeState] = useState<"table" | "board">(() =>
+    getTabState(scope, "pipeline:viewMode", "table", { cookieKey: "pipelineViewMode" }),
+  );
+  const [search, setSearchState] = useState<string>(() =>
+    getTabState(scope, "pipeline:search", ""),
+  );
+  const [stageFilter, setStageFilterState] = useState<string>(() =>
+    getTabState(scope, "pipeline:stageFilter", "all", {
+      cookieKey: "pipelineStageFilter",
+    }),
+  );
+
+  function setViewMode(mode: "table" | "board") {
+    setViewModeState(mode);
+    setTabState(scope, "pipeline:viewMode", mode, { cookieKey: "pipelineViewMode" });
+  }
+  function setSearch(val: string) {
+    setSearchState(val);
+    setTabState(scope, "pipeline:search", val);
+  }
+  function setStageFilter(val: string) {
+    setStageFilterState(val);
+    setTabState(scope, "pipeline:stageFilter", val, {
+      cookieKey: "pipelineStageFilter",
+    });
+  }
+
+  const cacheKey = `pipeline:${search.trim()}`;
+  const [data, setData] = useState<OverviewDashboardResponse | null>(
+    () =>
+      getCachedEntry<OverviewDashboardResponse>(scope, cacheKey, {
+        allowBrowser: "session",
+      })?.data ?? null,
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () =>
+      databaseReady &&
+      !getCachedEntry<OverviewDashboardResponse>(scope, cacheKey, {
+        allowBrowser: "session",
+      }),
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
-  const loadPipeline = useCallback(async () => {
-    if (!databaseReady) return;
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetchOverviewDashboard({ search });
-      setData(res);
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) {
-        onAuthInvalid();
+  const loadPipeline = useCallback(
+    async (force = false) => {
+      if (!databaseReady) return;
+      const seq = ++requestSeqRef.current;
+      const plan = getFetchPlan<OverviewDashboardResponse>(scope, cacheKey, force, {
+        allowBrowser: "session",
+      });
+
+      if (plan.cached) {
+        const cachedData = plan.cached.data;
+        setData((prev) =>
+          prev && fingerprintData(prev) === plan.cached?.fingerprint ? prev : cachedData,
+        );
+      }
+
+      if (plan.skipNetwork) {
+        setIsLoading(false);
+        setErrorMsg(null);
         return;
       }
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load enquiry pipeline.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [databaseReady, onAuthInvalid, search]);
+
+      if (!plan.silentBackground) {
+        setIsLoading(true);
+      }
+      setErrorMsg(null);
+      try {
+        const res = await fetchOverviewDashboard({ search });
+        if (seq !== requestSeqRef.current) return;
+        const newFp = setCachedEntry(scope, cacheKey, res, {
+          persistBrowser: "session",
+        });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          setData(res);
+        }
+      } catch (err) {
+        if (seq !== requestSeqRef.current) return;
+        if (err instanceof ApiRequestError && err.status === 401) {
+          onAuthInvalid();
+          return;
+        }
+        if (!plan.cached) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load enquiry pipeline.",
+          );
+        }
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [cacheKey, databaseReady, onAuthInvalid, scope, search],
+  );
 
   useEffect(() => {
     void loadPipeline();
@@ -99,7 +184,7 @@ export function PipelineWorkspace({
           : {}),
       });
       setNotice(`Ticket ${ticketId.slice(0, 8)} transitioned to '${nextStage}'.`);
-      await loadPipeline();
+      await loadPipeline(true);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -158,7 +243,7 @@ export function PipelineWorkspace({
             variant="outline"
             size="sm"
             disabled={isLoading}
-            onClick={() => void loadPipeline()}
+            onClick={() => void loadPipeline(true)}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -202,7 +287,16 @@ export function PipelineWorkspace({
         </Alert>
       ) : null}
 
-      {visibleItems.length === 0 ? (
+      <div
+        className={`h-1 w-full rounded-full transition-opacity duration-150 ${
+          isLoading && data !== null ? "skeleton-shimmer opacity-100" : "opacity-0"
+        }`}
+        aria-hidden="true"
+      />
+
+      {isLoading && !data ? (
+        <PipelineSkeleton viewMode={viewMode} />
+      ) : visibleItems.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
           No enquiries found matching current pipeline filters.
         </div>

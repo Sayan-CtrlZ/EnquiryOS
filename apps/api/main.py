@@ -70,18 +70,18 @@ def create_app(
     engine = db_engine or create_db_engine(runtime_settings.database_url)
     session_factory = create_session_factory(engine)
 
-    @asynccontextmanager
-    async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
-        application.state.database_ready = False
-        if auto_seed:
-            try:
-                insp = inspect(engine)
-                if (
-                    insp.has_table("organisations")
-                    and insp.has_table("users")
-                    and insp.has_table("memberships")
-                    and insp.has_table("products")
-                ):
+    def _ensure_database_ready(application: FastAPI, *, allow_seed: bool) -> bool:
+        if getattr(application.state, "database_ready", False):
+            return True
+        try:
+            insp = inspect(engine)
+            if (
+                insp.has_table("organisations")
+                and insp.has_table("users")
+                and insp.has_table("memberships")
+                and insp.has_table("products")
+            ):
+                if allow_seed:
                     dev_pw = (
                         "enquiryos-dev-pass"
                         if runtime_settings.app_env.lower() in {"development", "local", "test"}
@@ -93,10 +93,18 @@ def create_app(
                             runtime_settings.products_csv_path,
                             dev_password=dev_pw,
                         )
-                    application.state.database_ready = True
-            except Exception:
-                # Module 01 prototype remains usable even if DB isn't reachable/migrated yet
-                application.state.database_ready = False
+                application.state.database_ready = True
+                return True
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Database readiness check failed: %s", exc)
+            application.state.database_ready = False
+        return False
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
+        application.state.database_ready = False
+        if auto_seed:
+            _ensure_database_ready(application, allow_seed=True)
         yield
         if db_engine is None:
             engine.dispose()
@@ -111,6 +119,7 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.database_ready = False
+    app.state.auto_seed = auto_seed
 
     app.add_middleware(
         CORSMiddleware,
@@ -220,12 +229,16 @@ def create_app(
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         cfg: Settings = app.state.settings
+        db_ready = _ensure_database_ready(
+            app,
+            allow_seed=bool(getattr(app.state, "auto_seed", True)),
+        )
         return HealthResponse(
             status="ok",
             module="07",
             model_provider=cfg.model_provider,
             groq_configured=bool(cfg.groq_api_key.strip()),
-            database_ready=bool(getattr(app.state, "database_ready", False)),
+            database_ready=db_ready,
         )
 
     @app.get("/v1/prototype/fixtures", response_model=FixturesResponse)

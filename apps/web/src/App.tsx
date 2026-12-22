@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
+  Cookie,
   Copy,
   Lock,
   LogOut,
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CatalogDrawer } from "./components/CatalogDrawer";
+import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { KnowledgeWorkspace } from "./components/KnowledgeWorkspace";
@@ -39,6 +41,20 @@ import { ProductsQuotesWorkspace } from "./components/ProductsQuotesWorkspace";
 import { QuotePanel } from "./components/QuotePanel";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketsWorkspace } from "./components/TicketsWorkspace";
+import { PrototypeResultSkeleton, WorkspaceBootSkeleton } from "./components/WorkspaceSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  clearTenantCache,
+  getCachedEntry,
+  getConsent,
+  getCookiePref,
+  getScope,
+  setCachedEntry,
+  setCookiePref,
+  setTabState,
+  type ActiveWorkspaceView,
+  type CookieConsentState,
+} from "./services/workspaceCache";
 import {
   ApiRequestError,
   fetchAuthMe,
@@ -55,6 +71,7 @@ import type {
   EnquiryEvaluationResponse,
   EvidenceSpan,
   ExtractedEnquiryFields,
+  FixturesResponse,
   HealthResponse,
   LabelledEnquiryCase,
   ModelProvider,
@@ -69,33 +86,42 @@ export function App() {
   const [isDark, setIsDark] = useState<boolean>(() =>
     document.documentElement.classList.contains("dark"),
   );
-  const [activeView, setActiveView] = useState<
-    | "overview"
-    | "tickets"
-    | "pipeline"
-    | "products"
-    | "knowledge"
-    | "governance"
-    | "prototype"
-  >("overview");
+  const [activeView, setActiveView] = useState<ActiveWorkspaceView>(
+    () => getCookiePref("activeView") ?? "overview",
+  );
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
+  const [cookieDrawerOpen, setCookieDrawerOpen] = useState<boolean>(false);
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [loginEmail, setLoginEmail] = useState<string>("lead@enquiryos.local");
   const [loginPassword, setLoginPassword] = useState<string>("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
+  const initialFixturesCache = getCachedEntry<FixturesResponse>(
+    null,
+    "public:fixtures:v1",
+    { allowBrowser: "local", maxAgeMs: 5 * 60_000 },
+  );
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [products, setProducts] = useState<CatalogProductRow[]>([]);
-  const [cases, setCases] = useState<LabelledEnquiryCase[]>([]);
+  const [products, setProducts] = useState<CatalogProductRow[]>(
+    () => initialFixturesCache?.data.products ?? [],
+  );
+  const [cases, setCases] = useState<LabelledEnquiryCase[]>(
+    () => initialFixturesCache?.data.enquiries.cases ?? [],
+  );
   const [selectedScenario, setSelectedScenario] = useState<string>("");
 
   const [message, setMessage] = useState<string>(DEFAULT_MESSAGE);
   const [priorMessage, setPriorMessage] = useState<string>("");
   const [showPriorContext, setShowPriorContext] = useState<boolean>(false);
-  const [referenceTime, setReferenceTime] = useState<string>(DEFAULT_REFERENCE_TIME);
-  const [timezone, setTimezone] = useState<string>(DEFAULT_TIMEZONE);
+  const [referenceTime, setReferenceTime] = useState<string>(
+    () => initialFixturesCache?.data.enquiries.reference_time ?? DEFAULT_REFERENCE_TIME,
+  );
+  const [timezone, setTimezone] = useState<string>(
+    () => initialFixturesCache?.data.enquiries.timezone ?? DEFAULT_TIMEZONE,
+  );
   const [provider, setProvider] = useState<ModelProvider>("mock");
   const [simulateTimeout, setSimulateTimeout] = useState<boolean>(false);
   const [overrideLargeStock280, setOverrideLargeStock280] = useState<boolean>(false);
@@ -125,10 +151,29 @@ export function App() {
     const nextDark = !isDark;
     setIsDark(nextDark);
     document.documentElement.classList.toggle("dark", nextDark);
-    try {
-      localStorage.setItem("enquiryos-theme", nextDark ? "dark" : "light");
-    } catch {
-      // Ignore storage access errors
+    const themeVal = nextDark ? "dark" : "light";
+    if (getConsent().preferences) {
+      setCookiePref("theme", themeVal);
+    }
+  }
+
+  function handleConsentSaved(nextConsent: CookieConsentState) {
+    if (nextConsent.preferences) {
+      setCookiePref("activeView", activeView);
+      setCookiePref("theme", isDark ? "dark" : "light");
+    }
+  }
+
+  function handleAuthInvalid() {
+    clearTenantCache();
+    setSession(null);
+  }
+
+  function selectView(nextView: ActiveWorkspaceView) {
+    setActiveView(nextView);
+    setCookiePref("activeView", nextView);
+    if (nextView !== "tickets") {
+      setFocusedTicketId(null);
     }
   }
 
@@ -136,9 +181,19 @@ export function App() {
     let active = true;
     async function loadInitialData() {
       try {
+        const cachedFixtures = getCachedEntry<FixturesResponse>(
+          null,
+          "public:fixtures:v1",
+          { allowBrowser: "local", maxAgeMs: 5 * 60_000 },
+        );
+        const fixturesPromise =
+          cachedFixtures && cachedFixtures.fresh
+            ? Promise.resolve(cachedFixtures.data)
+            : fetchFixtures();
+
         const [healthRes, fixturesRes, meRes] = await Promise.all([
           fetchHealth(),
-          fetchFixtures(),
+          fixturesPromise,
           fetchAuthMe().catch((err) => {
             if (err instanceof ApiRequestError && err.status === 401) {
               return null;
@@ -148,12 +203,20 @@ export function App() {
         ]);
         if (!active) return;
         setHealth(healthRes);
+        if (!meRes) {
+          clearTenantCache();
+        }
         setSession(meRes);
         setProvider(
           healthRes.model_provider === "groq" && healthRes.groq_configured
             ? "groq"
             : "mock",
         );
+        if (!cachedFixtures || !cachedFixtures.fresh) {
+          setCachedEntry(null, "public:fixtures:v1", fixturesRes, {
+            persistBrowser: "local",
+          });
+        }
         setProducts(fixturesRes.products);
         setCases(fixturesRes.enquiries.cases);
         if (fixturesRes.enquiries.reference_time) {
@@ -169,6 +232,10 @@ export function App() {
             ? err.message
             : "Could not reach backend API.",
         );
+      } finally {
+        if (active) {
+          setIsAuthChecking(false);
+        }
       }
     }
     void loadInitialData();
@@ -185,6 +252,9 @@ export function App() {
       const authenticated = await loginStaff(loginEmail, loginPassword);
       setSession(authenticated);
       setLoginPassword("");
+      if (!health?.database_ready) {
+        fetchHealth().then(setHealth).catch(() => {});
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {
@@ -198,9 +268,10 @@ export function App() {
     } catch {
       // Clear local session state even if session was already revoked
     }
+    clearTenantCache();
     setSession(null);
     if (activeView === "governance") {
-      setActiveView("tickets");
+      selectView("overview");
     }
   }
 
@@ -372,8 +443,10 @@ export function App() {
     : null;
 
   function openTicketInInbox(ticketId: string) {
+    setTabState(getScope(session), "tickets:selectedId", ticketId);
     setFocusedTicketId(ticketId);
     setActiveView("tickets");
+    setCookiePref("activeView", "tickets");
   }
 
   return (
@@ -408,7 +481,7 @@ export function App() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveView(tab.id)}
+                  onClick={() => selectView(tab.id)}
                   className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
                     activeView === tab.id
                       ? "bg-background text-foreground shadow-2xs"
@@ -440,6 +513,12 @@ export function App() {
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </Button>
+              </div>
+            ) : isAuthChecking && activeView !== "prototype" ? (
+              <div className="flex items-center gap-2" aria-hidden="true">
+                <Skeleton className="hidden h-3.5 w-24 sm:block" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+                <Skeleton className="h-8 w-8 rounded-md" />
               </div>
             ) : null}
             {activeView === "prototype" ? (
@@ -487,6 +566,17 @@ export function App() {
               type="button"
               variant="outline"
               size="icon-sm"
+              onClick={() => setCookieDrawerOpen((prev) => !prev)}
+              aria-label="Cookie and cache preferences"
+              title="Cookie & cache preferences"
+            >
+              <Cookie className="h-4 w-4" />
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
               onClick={toggleTheme}
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
               title={isDark ? "Switch to light mode" : "Switch to dark mode"}
@@ -498,7 +588,9 @@ export function App() {
       </header>
 
       {activeView !== "prototype" ? (
-        !session ? (
+        isAuthChecking && !session ? (
+          <WorkspaceBootSkeleton view={activeView} />
+        ) : !session ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <form
               onSubmit={(e) => void handleSignIn(e)}
@@ -563,45 +655,46 @@ export function App() {
           </div>
         ) : activeView === "overview" ? (
           <OverviewWorkspace
-            databaseReady={Boolean(health?.database_ready)}
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             session={session}
-            onAuthInvalid={() => setSession(null)}
+            onAuthInvalid={handleAuthInvalid}
             onOpenTicket={openTicketInInbox}
           />
         ) : activeView === "pipeline" ? (
           <PipelineWorkspace
-            databaseReady={Boolean(health?.database_ready)}
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             session={session}
-            onAuthInvalid={() => setSession(null)}
+            onAuthInvalid={handleAuthInvalid}
             onOpenTicket={openTicketInInbox}
           />
         ) : activeView === "products" ? (
           <ProductsQuotesWorkspace
-            databaseReady={Boolean(health?.database_ready)}
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             session={session}
-            onAuthInvalid={() => setSession(null)}
+            onAuthInvalid={handleAuthInvalid}
           />
         ) : activeView === "knowledge" ? (
           <KnowledgeWorkspace
-            databaseReady={Boolean(health?.database_ready)}
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             provider={provider}
             session={session}
-            onAuthInvalid={() => setSession(null)}
+            onAuthInvalid={handleAuthInvalid}
           />
         ) : activeView === "governance" && canOpenGovernance ? (
           <GovernanceWorkspace
             session={session}
             onAuthInvalid={() => {
+              clearTenantCache();
               setSession(null);
-              setActiveView("overview");
+              selectView("overview");
             }}
           />
         ) : (
           <TicketsWorkspace
-            databaseReady={Boolean(health?.database_ready)}
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             provider={provider}
             session={session}
-            onAuthInvalid={() => setSession(null)}
+            onAuthInvalid={handleAuthInvalid}
             initialTicketId={focusedTicketId}
           />
         )
@@ -768,7 +861,11 @@ export function App() {
           ) : null}
 
           {evaluation ? (
-            <div className="flex flex-1 flex-col gap-6">
+            <div
+              className={`flex flex-1 flex-col gap-6 transition-opacity duration-150 ${
+                isProcessing ? "opacity-65" : "opacity-100"
+              }`}
+            >
               <div className="space-y-3 border-b pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
@@ -845,6 +942,8 @@ export function App() {
                 decision={evaluation.decision}
               />
             </div>
+          ) : isProcessing ? (
+            <PrototypeResultSkeleton />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed p-10 text-center">
               <div className="max-w-md space-y-3">
@@ -872,6 +971,12 @@ export function App() {
         </section>
       </main>
       )}
+
+      <CookieConsentBanner
+        forceOpen={cookieDrawerOpen}
+        onClose={() => setCookieDrawerOpen(false)}
+        onConsentSaved={handleConsentSaved}
+      />
     </div>
   );
 }

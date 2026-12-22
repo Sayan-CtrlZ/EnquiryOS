@@ -37,6 +37,15 @@ import type {
   WebChatMessageResponse,
   WebChatSessionResponse,
 } from "../types/enquiry";
+import { bumpMutationEpoch, clearTenantCache } from "./workspaceCache";
+
+const READ_ONLY_POST_PATHS = new Set([
+  "/v1/auth/login",
+  "/v1/search",
+  "/v1/prototype/process-enquiry",
+  "/v1/prototype/recalculate",
+  "/v1/admin/products/import/preview",
+]);
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.toString().replace(/\/+$/, "") ||
@@ -88,11 +97,25 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && path !== "/v1/auth/me" && path !== "/v1/auth/login") {
+      clearTenantCache();
+    }
     const errObj = (parsed as ApiErrorShape | null)?.error;
     const message =
       errObj?.message || `Request failed with HTTP ${response.status}`;
     const corr = errObj?.correlation_id ? ` [${errObj.correlation_id}]` : "";
     throw new ApiRequestError(`${message}${corr}`, response.status, errObj?.code);
+  }
+
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (path === "/v1/auth/logout") {
+    clearTenantCache();
+  } else if (
+    method !== "GET" &&
+    method !== "HEAD" &&
+    !READ_ONLY_POST_PATHS.has(path)
+  ) {
+    bumpMutationEpoch();
   }
 
   return parsed as T;

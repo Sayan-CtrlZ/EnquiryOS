@@ -66,6 +66,16 @@ import {
   updateReminderStatus,
   uploadAttachment,
 } from "../services/api";
+import { TicketDetailSkeleton, TicketQueueSkeleton } from "./WorkspaceSkeletons";
+import {
+  fingerprintData,
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  getTabState,
+  setCachedEntry,
+  setTabState,
+} from "../services/workspaceCache";
 import type {
   AttachmentSummary,
   AuthSessionResponse,
@@ -108,18 +118,67 @@ export function TicketsWorkspace({
   onAuthInvalid,
   initialTicketId = null,
 }: TicketsWorkspaceProps) {
-  const [tickets, setTickets] = useState<TicketListItem[]>([]);
-  const [stageFilter, setStageFilter] = useState<string>("all");
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialTicketId);
+  const scope = getScope(session);
+  const [stageFilter, setStageFilterState] = useState<string>(() =>
+    getTabState(scope, "tickets:stageFilter", "all", { cookieKey: "ticketStageFilter" }),
+  );
+  const [selectedTicketId, setSelectedTicketIdState] = useState<string | null>(
+    () =>
+      initialTicketId ??
+      getTabState<string | null>(scope, "tickets:selectedId", null),
+  );
   const queueBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function setStageFilter(val: string) {
+    setStageFilterState(val);
+    setTabState(scope, "tickets:stageFilter", val, { cookieKey: "ticketStageFilter" });
+  }
+
+  const setSelectedTicketId = useCallback(
+    (id: string | null) => {
+      setSelectedTicketIdState(id);
+      if (id) {
+        setTabState(scope, "tickets:selectedId", id);
+      }
+    },
+    [scope],
+  );
+  const selectedTicketIdRef = useRef<string | null>(selectedTicketId);
+  useEffect(() => {
+    selectedTicketIdRef.current = selectedTicketId;
+  }, [selectedTicketId]);
 
   useEffect(() => {
     if (initialTicketId) {
-      setSelectedTicketId(initialTicketId);
+      setSelectedTicketIdState(initialTicketId);
+      setTabState(scope, "tickets:selectedId", initialTicketId);
     }
-  }, [initialTicketId]);
-  const [detail, setDetail] = useState<TicketDetailResponse | null>(null);
-  const [editableFields, setEditableFields] = useState<ExtractedEnquiryFields | null>(null);
+  }, [initialTicketId, scope]);
+
+  const queueCacheKey = `tickets:queue:${stageFilter}`;
+  const initialQueueCache = getCachedEntry<TicketListItem[]>(scope, queueCacheKey, {
+    allowBrowser: "session",
+  });
+  const initialDetailId =
+    initialTicketId ??
+    getTabState<string | null>(scope, "tickets:selectedId", null) ??
+    initialQueueCache?.data[0]?.id ??
+    null;
+  const initialDetailCache = initialDetailId
+    ? getCachedEntry<TicketDetailResponse>(scope, `tickets:detail:${initialDetailId}`, {
+        allowBrowser: "none",
+      })
+    : null;
+
+  const [tickets, setTickets] = useState<TicketListItem[]>(
+    () => initialQueueCache?.data ?? [],
+  );
+  const [detail, setDetail] = useState<TicketDetailResponse | null>(
+    () => initialDetailCache?.data ?? null,
+  );
+  const [editableFields, setEditableFields] = useState<ExtractedEnquiryFields | null>(
+    () => initialDetailCache?.data.fields ?? null,
+  );
 
   const [channel, setChannel] = useState<string>("web_chat");
   const [externalId, setExternalId] = useState<string>("buyer_dubai_01");
@@ -146,6 +205,14 @@ export function TicketsWorkspace({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [isLoadingQueue, setIsLoadingQueue] = useState<boolean>(
+    () => databaseReady && !initialQueueCache,
+  );
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(
+    () => Boolean(databaseReady && initialDetailId && !initialDetailCache),
+  );
+  const queueSeqRef = useRef<number>(0);
+  const detailSeqRef = useRef<number>(0);
 
   const handleError = useCallback(
     (err: unknown, fallback: string) => {
@@ -158,30 +225,100 @@ export function TicketsWorkspace({
     [onAuthInvalid],
   );
 
-  const loadQueue = useCallback(async () => {
-    if (!databaseReady) return;
-    try {
-      const list = await fetchTickets(stageFilter);
-      setTickets(list);
-      if (list.length > 0 && !selectedTicketId) {
-        setSelectedTicketId(list[0].id);
+  const loadQueue = useCallback(
+    async (force = false) => {
+      if (!databaseReady) return;
+      const seq = ++queueSeqRef.current;
+      const plan = getFetchPlan<TicketListItem[]>(scope, queueCacheKey, force, {
+        allowBrowser: "session",
+      });
+      if (plan.cached) {
+        const cachedList = plan.cached.data;
+        setTickets((prev) =>
+          fingerprintData(prev) === plan.cached?.fingerprint ? prev : cachedList,
+        );
+        if (cachedList.length > 0 && !selectedTicketIdRef.current) {
+          setSelectedTicketId(cachedList[0].id);
+        }
       }
-    } catch (err) {
-      handleError(err, "Failed to load tickets.");
-    }
-  }, [databaseReady, handleError, selectedTicketId, stageFilter]);
-
-  const loadDetail = useCallback(
-    async (ticketId: string) => {
+      if (plan.skipNetwork) {
+        setIsLoadingQueue(false);
+        return;
+      }
+      if (!plan.silentBackground) {
+        setIsLoadingQueue(true);
+      }
       try {
-        const data = await fetchTicketDetail(ticketId);
-        setDetail(data);
-        setEditableFields(data.fields);
+        const list = await fetchTickets(stageFilter);
+        if (seq !== queueSeqRef.current) return;
+        const newFp = setCachedEntry(scope, queueCacheKey, list, {
+          persistBrowser: "session",
+        });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          setTickets(list);
+        }
+        if (list.length > 0 && !selectedTicketIdRef.current) {
+          setSelectedTicketId(list[0].id);
+        }
       } catch (err) {
-        handleError(err, "Failed to load ticket detail.");
+        if (seq !== queueSeqRef.current) return;
+        if (!plan.cached) {
+          handleError(err, "Failed to load tickets.");
+        }
+      } finally {
+        if (seq === queueSeqRef.current) {
+          setIsLoadingQueue(false);
+        }
       }
     },
-    [handleError],
+    [databaseReady, handleError, queueCacheKey, scope, setSelectedTicketId, stageFilter],
+  );
+
+  const loadDetail = useCallback(
+    async (ticketId: string, force = false) => {
+      const seq = ++detailSeqRef.current;
+      const detailKey = `tickets:detail:${ticketId}`;
+      const plan = getFetchPlan<TicketDetailResponse>(scope, detailKey, force, {
+        allowBrowser: "none",
+      });
+      if (plan.cached) {
+        const cachedDetail = plan.cached.data;
+        setDetail((prev) =>
+          prev && fingerprintData(prev) === plan.cached?.fingerprint
+            ? prev
+            : cachedDetail,
+        );
+        setEditableFields(cachedDetail.fields);
+      }
+      if (plan.skipNetwork) {
+        setIsLoadingDetail(false);
+        return;
+      }
+      if (!plan.silentBackground) {
+        setIsLoadingDetail(true);
+      }
+      try {
+        const data = await fetchTicketDetail(ticketId);
+        if (seq !== detailSeqRef.current) return;
+        const newFp = setCachedEntry(scope, detailKey, data, {
+          persistBrowser: "none",
+        });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          setDetail(data);
+          setEditableFields(data.fields);
+        }
+      } catch (err) {
+        if (seq !== detailSeqRef.current) return;
+        if (!plan.cached) {
+          handleError(err, "Failed to load ticket detail.");
+        }
+      } finally {
+        if (seq === detailSeqRef.current) {
+          setIsLoadingDetail(false);
+        }
+      }
+    },
+    [handleError, scope],
   );
 
   useEffect(() => {
@@ -878,7 +1015,7 @@ export function TicketsWorkspace({
         <div className="space-y-3 border-t pt-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">
-              Ticket Queue ({tickets.length})
+              Ticket Queue ({isLoadingQueue && tickets.length === 0 ? "…" : tickets.length})
             </h2>
             <div className="flex items-center gap-2">
               <Select value={stageFilter} onValueChange={setStageFilter}>
@@ -898,16 +1035,25 @@ export function TicketsWorkspace({
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                onClick={() => void loadQueue()}
+                disabled={isLoadingQueue}
+                onClick={() => void loadQueue(true)}
                 aria-label="Refresh tickets"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoadingQueue ? "animate-spin" : ""}`} />
               </Button>
             </div>
           </div>
 
-          <div className="space-y-2" role="listbox" aria-label="Ticket queue">
-            {tickets.length === 0 ? (
+          <div
+            className={`space-y-2 transition-opacity duration-150 ${
+              isLoadingQueue && tickets.length > 0 ? "opacity-70" : "opacity-100"
+            }`}
+            role="listbox"
+            aria-label="Ticket queue"
+          >
+            {isLoadingQueue && tickets.length === 0 ? (
+              <TicketQueueSkeleton count={4} />
+            ) : tickets.length === 0 ? (
               <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
                 No tickets persisted yet. Deliver a buyer message above to create one.
               </p>
@@ -972,6 +1118,13 @@ export function TicketsWorkspace({
 
       {/* Right Pane: Selected Ticket Detail, Field History & Quote Lifecycle */}
       <section className="flex flex-col gap-6 p-5 lg:col-span-7 lg:p-8">
+        <div
+          className={`h-1 w-full rounded-full transition-opacity duration-150 ${
+            isLoadingDetail && Boolean(detail) ? "skeleton-shimmer opacity-100" : "opacity-0"
+          }`}
+          aria-hidden="true"
+        />
+
         {errorMsg ? (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
@@ -988,7 +1141,11 @@ export function TicketsWorkspace({
         ) : null}
 
         {detail && editableFields ? (
-          <div className="space-y-6">
+          <div
+            className={`space-y-6 transition-opacity duration-150 ${
+              isLoadingDetail ? "opacity-70" : "opacity-100"
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -1651,6 +1808,11 @@ export function TicketsWorkspace({
               </div>
             ) : null}
           </div>
+        ) : databaseReady &&
+          (isLoadingQueue ||
+            isLoadingDetail ||
+            (Boolean(selectedTicketId) && !errorMsg)) ? (
+          <TicketDetailSkeleton />
         ) : (
           <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             Select a ticket from the queue or deliver an inbound message on the left.

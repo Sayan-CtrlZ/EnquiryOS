@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -31,6 +31,19 @@ import {
   fetchTickets,
   previewCatalogCsv,
 } from "../services/api";
+import {
+  ProductsQuotesCatalogSkeleton,
+  ProductsQuotesDetailSkeleton,
+} from "./WorkspaceSkeletons";
+import {
+  fingerprintData,
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  getTabState,
+  setCachedEntry,
+  setTabState,
+} from "../services/workspaceCache";
 import type {
   AuthSessionResponse,
   CatalogOverviewResponse,
@@ -55,11 +68,50 @@ export function ProductsQuotesWorkspace({
   session,
   onAuthInvalid,
 }: ProductsQuotesWorkspaceProps) {
+  const scope = getScope(session);
   const isAdmin = session.membership.role === "admin";
-  const [catalog, setCatalog] = useState<CatalogOverviewResponse | null>(null);
-  const [tickets, setTickets] = useState<TicketListItem[]>([]);
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
-  const [ticketDetail, setTicketDetail] = useState<TicketDetailResponse | null>(null);
+  const initialCatalog = getCachedEntry<CatalogOverviewResponse>(
+    scope,
+    "products:catalog",
+    { allowBrowser: "session" },
+  );
+  const initialTickets = getCachedEntry<TicketListItem[]>(scope, "tickets:queue:all", {
+    allowBrowser: "session",
+  });
+  const savedTicketId =
+    getTabState<string | null>(scope, "products:selectedTicketId", null) ??
+    initialTickets?.data[0]?.id ??
+    null;
+  const initialTicketDetail = savedTicketId
+    ? getCachedEntry<TicketDetailResponse>(scope, `tickets:detail:${savedTicketId}`, {
+        allowBrowser: "none",
+      })
+    : null;
+
+  const [catalog, setCatalog] = useState<CatalogOverviewResponse | null>(
+    () => initialCatalog?.data ?? null,
+  );
+  const [tickets, setTickets] = useState<TicketListItem[]>(
+    () => initialTickets?.data ?? [],
+  );
+  const [selectedTicketId, setSelectedTicketIdState] = useState<string | null>(
+    savedTicketId,
+  );
+  const [ticketDetail, setTicketDetail] = useState<TicketDetailResponse | null>(
+    () => initialTicketDetail?.data ?? null,
+  );
+
+  const setSelectedTicketId = useCallback(
+    (id: string | null) => {
+      setSelectedTicketIdState(id);
+      setTabState(scope, "products:selectedTicketId", id);
+    },
+    [scope],
+  );
+  const selectedTicketIdRef = useRef<string | null>(selectedTicketId);
+  useEffect(() => {
+    selectedTicketIdRef.current = selectedTicketId;
+  }, [selectedTicketId]);
 
   const [csvText, setCsvText] = useState<string>(SAMPLE_IMPORT_CSV);
   const [preview, setPreview] = useState<CsvImportPreviewResponse | null>(null);
@@ -68,43 +120,147 @@ export function ProductsQuotesWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(
+    () => databaseReady && (!initialCatalog || !initialTickets),
+  );
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(
+    () => Boolean(databaseReady && savedTicketId && !initialTicketDetail),
+  );
+  const catalogSeqRef = useRef<number>(0);
+  const detailSeqRef = useRef<number>(0);
 
-  const loadData = useCallback(async () => {
-    if (!databaseReady) return;
-    setErrorMsg(null);
-    try {
-      const [catRes, tickRes] = await Promise.all([
-        fetchCatalogOverview(),
-        fetchTickets(),
-      ]);
-      setCatalog(catRes);
-      setTickets(tickRes);
-      if (tickRes.length > 0 && !selectedTicketId) {
-        setSelectedTicketId(tickRes[0].id);
+  const loadData = useCallback(
+    async (force = false) => {
+      if (!databaseReady) return;
+      const seq = ++catalogSeqRef.current;
+      const catPlan = getFetchPlan<CatalogOverviewResponse>(
+        scope,
+        "products:catalog",
+        force,
+        { allowBrowser: "session" },
+      );
+      const tickPlan = getFetchPlan<TicketListItem[]>(scope, "tickets:queue:all", force, {
+        allowBrowser: "session",
+      });
+
+      if (catPlan.cached) {
+        const cachedCat = catPlan.cached.data;
+        setCatalog((prev) =>
+          prev && fingerprintData(prev) === catPlan.cached?.fingerprint ? prev : cachedCat,
+        );
       }
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) {
-        onAuthInvalid();
+      if (tickPlan.cached) {
+        const cachedTick = tickPlan.cached.data;
+        setTickets((prev) =>
+          fingerprintData(prev) === tickPlan.cached?.fingerprint ? prev : cachedTick,
+        );
+        if (cachedTick.length > 0 && !selectedTicketIdRef.current) {
+          setSelectedTicketId(cachedTick[0].id);
+        }
+      }
+
+      if (catPlan.skipNetwork && tickPlan.skipNetwork) {
+        setIsLoadingCatalog(false);
+        setErrorMsg(null);
         return;
       }
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load catalog & quotes.");
-    }
-  }, [databaseReady, onAuthInvalid, selectedTicketId]);
 
-  const loadTicketQuotes = useCallback(
-    async (tid: string) => {
+      if (!catPlan.silentBackground && !tickPlan.silentBackground) {
+        setIsLoadingCatalog(true);
+      }
+      setErrorMsg(null);
       try {
-        const d = await fetchTicketDetail(tid);
-        setTicketDetail(d);
+        const [catRes, tickRes] = await Promise.all([
+          catPlan.skipNetwork && catPlan.cached
+            ? Promise.resolve(catPlan.cached.data)
+            : fetchCatalogOverview(),
+          tickPlan.skipNetwork && tickPlan.cached
+            ? Promise.resolve(tickPlan.cached.data)
+            : fetchTickets(),
+        ]);
+        if (seq !== catalogSeqRef.current) return;
+        const catFp = setCachedEntry(scope, "products:catalog", catRes, {
+          persistBrowser: "session",
+        });
+        const tickFp = setCachedEntry(scope, "tickets:queue:all", tickRes, {
+          persistBrowser: "session",
+        });
+        if (!catPlan.cached || catFp !== catPlan.cached.fingerprint || force) {
+          setCatalog(catRes);
+        }
+        if (!tickPlan.cached || tickFp !== tickPlan.cached.fingerprint || force) {
+          setTickets(tickRes);
+        }
+        if (tickRes.length > 0 && !selectedTicketIdRef.current) {
+          setSelectedTicketId(tickRes[0].id);
+        }
       } catch (err) {
+        if (seq !== catalogSeqRef.current) return;
         if (err instanceof ApiRequestError && err.status === 401) {
           onAuthInvalid();
           return;
         }
-        setErrorMsg(err instanceof Error ? err.message : "Failed to load ticket quotes.");
+        if (!catPlan.cached) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load catalog & quotes.",
+          );
+        }
+      } finally {
+        if (seq === catalogSeqRef.current) {
+          setIsLoadingCatalog(false);
+        }
       }
     },
-    [onAuthInvalid],
+    [databaseReady, onAuthInvalid, scope, setSelectedTicketId],
+  );
+
+  const loadTicketQuotes = useCallback(
+    async (tid: string, force = false) => {
+      const seq = ++detailSeqRef.current;
+      const detailKey = `tickets:detail:${tid}`;
+      const plan = getFetchPlan<TicketDetailResponse>(scope, detailKey, force, {
+        allowBrowser: "none",
+      });
+      if (plan.cached) {
+        const cachedDetail = plan.cached.data;
+        setTicketDetail((prev) =>
+          prev && fingerprintData(prev) === plan.cached?.fingerprint
+            ? prev
+            : cachedDetail,
+        );
+      }
+      if (plan.skipNetwork) {
+        setIsLoadingDetail(false);
+        return;
+      }
+      if (!plan.silentBackground) {
+        setIsLoadingDetail(true);
+      }
+      try {
+        const d = await fetchTicketDetail(tid);
+        if (seq !== detailSeqRef.current) return;
+        const newFp = setCachedEntry(scope, detailKey, d, { persistBrowser: "none" });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          setTicketDetail(d);
+        }
+      } catch (err) {
+        if (seq !== detailSeqRef.current) return;
+        if (err instanceof ApiRequestError && err.status === 401) {
+          onAuthInvalid();
+          return;
+        }
+        if (!plan.cached) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load ticket quotes.",
+          );
+        }
+      } finally {
+        if (seq === detailSeqRef.current) {
+          setIsLoadingDetail(false);
+        }
+      }
+    },
+    [onAuthInvalid, scope],
   );
 
   useEffect(() => {
@@ -151,7 +307,7 @@ export function ProductsQuotesWorkspace({
         `Committed ${res.imported_rows} row(s) (${res.rates_created} approved rate versions created).`,
       );
       setPreview(null);
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "CSV commit failed.");
     } finally {
@@ -180,8 +336,8 @@ export function ProductsQuotesWorkspace({
         decision === "reject" ? "Rejected in Products & Quotes review" : undefined,
       );
       setNotice(`Quote v${quote.quote_revision} updated (${decision}).`);
-      await loadTicketQuotes(ticketDetail.id);
-      await loadData();
+      await loadTicketQuotes(ticketDetail.id, true);
+      await loadData(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Approval action failed.");
     } finally {
@@ -213,8 +369,14 @@ export function ProductsQuotesWorkspace({
               Validated CSV import preview, stock snapshot timestamps, and approved rate history.
             </p>
           </div>
-          <Button type="button" variant="outline" size="icon-sm" onClick={() => void loadData()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            disabled={isLoadingCatalog}
+            onClick={() => void loadData(true)}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoadingCatalog ? "animate-spin" : ""}`} />
           </Button>
         </div>
 
@@ -332,10 +494,19 @@ export function ProductsQuotesWorkspace({
         <div className="space-y-2">
           <h2 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             <Package className="h-3.5 w-3.5" />
-            <span>Tenant Catalogue ({catalog?.products.length ?? 0} SKUs)</span>
+            <span>
+              Tenant Catalogue ({isLoadingCatalog && !catalog ? "…" : (catalog?.products.length ?? 0)} SKUs)
+            </span>
           </h2>
-          <div className="space-y-2">
-            {(catalog?.products ?? []).map((p) => (
+          {isLoadingCatalog && !catalog ? (
+            <ProductsQuotesCatalogSkeleton />
+          ) : (
+            <div
+              className={`space-y-2 transition-opacity duration-150 ${
+                isLoadingCatalog ? "opacity-65" : "opacity-100"
+              }`}
+            >
+              {(catalog?.products ?? []).map((p) => (
               <div key={p.product_id} className="rounded-xl border p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-foreground">
@@ -404,6 +575,7 @@ export function ProductsQuotesWorkspace({
               </div>
             ))}
           </div>
+          )}
         </div>
       </section>
 
@@ -419,26 +591,56 @@ export function ProductsQuotesWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {tickets.slice(0, 8).map((t) => (
-            <Button
-              key={t.id}
-              type="button"
-              size="xs"
-              variant={selectedTicketId === t.id ? "default" : "outline"}
-              onClick={() => setSelectedTicketId(t.id)}
-            >
-              {t.product || "Ticket"} {t.active_quote_subtotal ? `· ${t.active_quote_currency} ${t.active_quote_subtotal}` : ""}
-            </Button>
-          ))}
-        </div>
+        <div className="space-y-4">
+          <div
+            className={`h-1 w-full rounded-full transition-opacity duration-150 ${
+              isLoadingDetail && ticketDetail ? "skeleton-shimmer opacity-100" : "opacity-0"
+            }`}
+            aria-hidden="true"
+          />
+          {!isLoadingCatalog && !isLoadingDetail ? (
+            <div className="flex flex-wrap gap-2">
+              {tickets.slice(0, 8).map((t) => (
+                <Button
+                  key={t.id}
+                  type="button"
+                  size="xs"
+                  variant={selectedTicketId === t.id ? "default" : "outline"}
+                  onClick={() => setSelectedTicketId(t.id)}
+                >
+                  {t.product || "Ticket"} {t.active_quote_subtotal ? `· ${t.active_quote_currency} ${t.active_quote_subtotal}` : ""}
+                </Button>
+              ))}
+            </div>
+          ) : tickets.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {tickets.slice(0, 8).map((t) => (
+                <Button
+                  key={t.id}
+                  type="button"
+                  size="xs"
+                  variant={selectedTicketId === t.id ? "default" : "outline"}
+                  onClick={() => setSelectedTicketId(t.id)}
+                >
+                  {t.product || "Ticket"} {t.active_quote_subtotal ? `· ${t.active_quote_currency} ${t.active_quote_subtotal}` : ""}
+                </Button>
+              ))}
+            </div>
+          ) : null}
 
-        {!ticketDetail || quotesList.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
-            Select a ticket with quote drafts to compare revisions, view PDFs, or record approval decisions.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {(isLoadingCatalog || isLoadingDetail || (Boolean(selectedTicketId) && !ticketDetail && !errorMsg)) &&
+          quotesList.length === 0 ? (
+            <ProductsQuotesDetailSkeleton />
+          ) : !ticketDetail || quotesList.length === 0 ? (
+            <div className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+              Select a ticket with quote drafts to compare revisions, view PDFs, or record approval decisions.
+            </div>
+          ) : (
+            <div
+              className={`grid grid-cols-1 gap-4 transition-opacity duration-150 xl:grid-cols-2 ${
+                isLoadingDetail ? "opacity-65" : "opacity-100"
+              }`}
+            >
             {latestPair.map((q) => (
               <div key={q.id} className="space-y-3 rounded-xl border p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
@@ -518,8 +720,9 @@ export function ProductsQuotesWorkspace({
                 </div>
               </div>
             ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

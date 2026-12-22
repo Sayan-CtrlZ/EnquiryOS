@@ -32,6 +32,16 @@ import {
   updateAdminUser,
   updatePolicies,
 } from "../services/api";
+import {
+  GovernanceAuditSkeleton,
+  GovernanceLeftSkeleton,
+} from "./WorkspaceSkeletons";
+import {
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  setCachedEntry,
+} from "../services/workspaceCache";
 import type {
   AdminStaffMember,
   AuditEventRecord,
@@ -68,66 +78,132 @@ interface GovernanceWorkspaceProps {
   onAuthInvalid: () => void;
 }
 
+interface GovernanceBundle {
+  rates: TenantRateRecord[];
+  channelsStatus: ChannelsStatusResponse | null;
+  events: AuditEventRecord[];
+  staff: AdminStaffMember[];
+  policies: OrganisationPolicyResponse | null;
+}
+
 export function GovernanceWorkspace({
   session,
   onAuthInvalid,
 }: GovernanceWorkspaceProps) {
+  const scope = getScope(session);
   const isAdmin = session.membership.role === "admin";
   const canReadAudit = session.capabilities.includes("audit:read");
+  const cacheKey = `governance:${isAdmin ? "admin" : "auditor"}:${canReadAudit ? "1" : "0"}`;
+  const initialBundle =
+    getCachedEntry<GovernanceBundle>(scope, cacheKey, { allowBrowser: "none" })?.data ?? null;
 
-  const [staff, setStaff] = useState<AdminStaffMember[]>([]);
-  const [policies, setPolicies] = useState<OrganisationPolicyResponse | null>(null);
-  const [channelsStatus, setChannelsStatus] = useState<ChannelsStatusResponse | null>(null);
-  const [rates, setRates] = useState<TenantRateRecord[]>([]);
-  const [events, setEvents] = useState<AuditEventRecord[]>([]);
+  const [staff, setStaff] = useState<AdminStaffMember[]>(() => initialBundle?.staff ?? []);
+  const [policies, setPolicies] = useState<OrganisationPolicyResponse | null>(
+    () => initialBundle?.policies ?? null,
+  );
+  const [channelsStatus, setChannelsStatus] = useState<ChannelsStatusResponse | null>(
+    () => initialBundle?.channelsStatus ?? null,
+  );
+  const [rates, setRates] = useState<TenantRateRecord[]>(() => initialBundle?.rates ?? []);
+  const [events, setEvents] = useState<AuditEventRecord[]>(() => initialBundle?.events ?? []);
 
   const [newEmail, setNewEmail] = useState<string>("");
   const [newName, setNewName] = useState<string>("");
   const [newPassword, setNewPassword] = useState<string>("");
   const [newRole, setNewRole] = useState<StaffRole>("sales_rep");
-  const [retentionDays, setRetentionDays] = useState<string>("365");
-  const [reminderDays, setReminderDays] = useState<string>("2");
-  const [requiredFields, setRequiredFields] = useState<string[]>([]);
-  const [workingDays, setWorkingDays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [retentionDays, setRetentionDays] = useState<string>(
+    () => (initialBundle?.policies ? String(initialBundle.policies.retention_days) : "365"),
+  );
+  const [reminderDays, setReminderDays] = useState<string>(
+    () =>
+      initialBundle?.policies
+        ? String(initialBundle.policies.reminder_delay_business_days)
+        : "2",
+  );
+  const [requiredFields, setRequiredFields] = useState<string[]>(
+    () => initialBundle?.policies?.required_fields ?? [],
+  );
+  const [workingDays, setWorkingDays] = useState<number[]>(
+    () => initialBundle?.policies?.working_days ?? [0, 1, 2, 3, 4],
+  );
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !initialBundle);
 
-  const loadData = useCallback(async () => {
-    setErrorMsg(null);
-    try {
-      const ratePromise = fetchTenantRates();
-      const channelsPromise = fetchChannelsStatus().catch(() => null);
-      const auditPromise = canReadAudit ? fetchAuditEvents() : Promise.resolve([]);
-      const adminUsersPromise = isAdmin ? fetchAdminUsers() : Promise.resolve([]);
-      const policiesPromise = isAdmin ? fetchPolicies() : Promise.resolve(null);
+  const applyBundle = useCallback((bundle: GovernanceBundle) => {
+    setRates(bundle.rates);
+    setChannelsStatus(bundle.channelsStatus);
+    setEvents(bundle.events);
+    setStaff(bundle.staff);
+    setPolicies(bundle.policies);
+    if (bundle.policies) {
+      setRetentionDays(String(bundle.policies.retention_days));
+      setReminderDays(String(bundle.policies.reminder_delay_business_days));
+      setRequiredFields(bundle.policies.required_fields);
+      setWorkingDays(bundle.policies.working_days);
+    }
+  }, []);
 
-      const [ratesData, chanData, auditData, staffData, policyData] = await Promise.all([
-        ratePromise,
-        channelsPromise,
-        auditPromise,
-        adminUsersPromise,
-        policiesPromise,
-      ]);
-      setRates(ratesData);
-      setChannelsStatus(chanData);
-      setEvents(auditData);
-      setStaff(staffData);
-      setPolicies(policyData);
-      if (policyData) {
-        setRetentionDays(String(policyData.retention_days));
-        setReminderDays(String(policyData.reminder_delay_business_days));
-        setRequiredFields(policyData.required_fields);
-        setWorkingDays(policyData.working_days);
+  const loadData = useCallback(
+    async (force = false) => {
+      const plan = getFetchPlan<GovernanceBundle>(scope, cacheKey, force, {
+        allowBrowser: "none",
+      });
+      if (plan.cached) {
+        applyBundle(plan.cached.data);
       }
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) {
-        onAuthInvalid();
+      if (plan.skipNetwork) {
+        setIsLoading(false);
+        setErrorMsg(null);
         return;
       }
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load governance data.");
-    }
-  }, [canReadAudit, isAdmin, onAuthInvalid]);
+
+      if (!plan.silentBackground) {
+        setIsLoading(true);
+      }
+      setErrorMsg(null);
+      try {
+        const ratePromise = fetchTenantRates();
+        const channelsPromise = fetchChannelsStatus().catch(() => null);
+        const auditPromise = canReadAudit ? fetchAuditEvents() : Promise.resolve([]);
+        const adminUsersPromise = isAdmin ? fetchAdminUsers() : Promise.resolve([]);
+        const policiesPromise = isAdmin ? fetchPolicies() : Promise.resolve(null);
+
+        const [ratesData, chanData, auditData, staffData, policyData] = await Promise.all([
+          ratePromise,
+          channelsPromise,
+          auditPromise,
+          adminUsersPromise,
+          policiesPromise,
+        ]);
+        const bundle: GovernanceBundle = {
+          rates: ratesData,
+          channelsStatus: chanData,
+          events: auditData,
+          staff: staffData,
+          policies: policyData,
+        };
+        const newFp = setCachedEntry(scope, cacheKey, bundle, {
+          persistBrowser: "none",
+        });
+        if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
+          applyBundle(bundle);
+        }
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.status === 401) {
+          onAuthInvalid();
+          return;
+        }
+        if (!plan.cached) {
+          setErrorMsg(err instanceof Error ? err.message : "Failed to load governance data.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [applyBundle, cacheKey, canReadAudit, isAdmin, onAuthInvalid, scope],
+  );
 
   useEffect(() => {
     void loadData();
@@ -147,7 +223,7 @@ export function GovernanceWorkspace({
       setNewEmail("");
       setNewName("");
       setNewPassword("");
-      await loadData();
+      await loadData(true);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -168,7 +244,7 @@ export function GovernanceWorkspace({
     setErrorMsg(null);
     try {
       await updateAdminUser(member.id, updates);
-      await loadData();
+      await loadData(true);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -201,7 +277,7 @@ export function GovernanceWorkspace({
         working_days: workingDays,
       });
       setPolicies(updated);
-      await loadData();
+      await loadData(true);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -226,8 +302,8 @@ export function GovernanceWorkspace({
               {session.organisation.name} · Role: {session.membership.role}
             </p>
           </div>
-          <Button type="button" size="icon-sm" variant="outline" onClick={() => void loadData()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          <Button type="button" size="icon-sm" variant="outline" disabled={isLoading} onClick={() => void loadData(true)}>
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
           </Button>
         </div>
 
@@ -239,8 +315,12 @@ export function GovernanceWorkspace({
           </Alert>
         ) : null}
 
-        {isAdmin ? (
+        {isLoading && rates.length === 0 && staff.length === 0 ? (
+          <GovernanceLeftSkeleton />
+        ) : (
           <>
+            {isAdmin ? (
+              <>
             <div className="space-y-3 border-t pt-5">
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 Staff Accounts ({staff.length})
@@ -444,37 +524,39 @@ export function GovernanceWorkspace({
           </div>
         )}
 
-        <div className="space-y-2 border-t pt-5">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Tenant Approved Rates ({rates.length})
-          </h3>
-          <div className="max-h-56 overflow-auto rounded-xl border">
-            <Table className="text-xs">
-              <TableHeader className="bg-muted/40">
-                <TableRow>
-                  <TableHead className="px-3">SKU</TableHead>
-                  <TableHead className="px-3">Size</TableHead>
-                  <TableHead className="px-3">Rate</TableHead>
-                  <TableHead className="px-3">Version</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rates.slice(0, 12).map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-mono-tabular px-3">{r.sku}</TableCell>
-                    <TableCell className="px-3">{r.size}</TableCell>
-                    <TableCell className="font-mono-tabular px-3">
-                      {r.currency} {r.unit_rate}
-                    </TableCell>
-                    <TableCell className="font-mono-tabular px-3 text-muted-foreground">
-                      {r.rate_version}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
+            <div className="space-y-2 border-t pt-5">
+              <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Tenant Approved Rates ({rates.length})
+              </h3>
+              <div className="max-h-56 overflow-auto rounded-xl border">
+                <Table className="text-xs">
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="px-3">SKU</TableHead>
+                      <TableHead className="px-3">Size</TableHead>
+                      <TableHead className="px-3">Rate</TableHead>
+                      <TableHead className="px-3">Version</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rates.slice(0, 12).map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell className="font-mono-tabular px-3">{r.sku}</TableCell>
+                        <TableCell className="px-3">{r.size}</TableCell>
+                        <TableCell className="font-mono-tabular px-3">
+                          {r.currency} {r.unit_rate}
+                        </TableCell>
+                        <TableCell className="font-mono-tabular px-3 text-muted-foreground">
+                          {r.rate_version}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       {/* Right Pane: Restricted Audit Trail */}
@@ -483,7 +565,7 @@ export function GovernanceWorkspace({
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-foreground" />
             <h2 className="text-sm font-semibold text-foreground">
-              Restricted Audit Trail ({events.length})
+              Restricted Audit Trail ({isLoading && events.length === 0 ? "…" : events.length})
             </h2>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -502,23 +584,27 @@ export function GovernanceWorkspace({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {events.map((ev) => (
-                <TableRow key={ev.id}>
-                  <TableCell className="font-mono-tabular px-3 whitespace-nowrap text-muted-foreground">
-                    {new Date(ev.created_at).toLocaleTimeString()}
-                  </TableCell>
-                  <TableCell className="font-mono-tabular px-3 font-medium">
-                    {ev.event_type}
-                  </TableCell>
-                  <TableCell className="px-3 text-muted-foreground">
-                    {ev.actor_role}
-                  </TableCell>
-                  <TableCell className="font-mono-tabular max-w-md truncate px-3 text-muted-foreground">
-                    {ev.diff_summary ? JSON.stringify(ev.diff_summary) : "—"}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {events.length === 0 ? (
+              {isLoading && events.length === 0 ? (
+                <GovernanceAuditSkeleton />
+              ) : (
+                events.map((ev) => (
+                  <TableRow key={ev.id}>
+                    <TableCell className="font-mono-tabular px-3 whitespace-nowrap text-muted-foreground">
+                      {new Date(ev.created_at).toLocaleTimeString()}
+                    </TableCell>
+                    <TableCell className="font-mono-tabular px-3 font-medium">
+                      {ev.event_type}
+                    </TableCell>
+                    <TableCell className="px-3 text-muted-foreground">
+                      {ev.actor_role}
+                    </TableCell>
+                    <TableCell className="font-mono-tabular max-w-md truncate px-3 text-muted-foreground">
+                      {ev.diff_summary ? JSON.stringify(ev.diff_summary) : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+              {!isLoading && events.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
                     No audit events recorded yet.

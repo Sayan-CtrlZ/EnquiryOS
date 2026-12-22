@@ -29,6 +29,20 @@ import {
   searchKnowledge,
   uploadDocument,
 } from "../services/api";
+import {
+  KnowledgeDocsSkeleton,
+  KnowledgeSearchSkeleton,
+} from "./WorkspaceSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  fingerprintData,
+  getCachedEntry,
+  getFetchPlan,
+  getScope,
+  getTabState,
+  setCachedEntry,
+  setTabState,
+} from "../services/workspaceCache";
 import type {
   AccessScope,
   AuthSessionResponse,
@@ -65,8 +79,30 @@ export function KnowledgeWorkspace({
   session,
   onAuthInvalid,
 }: KnowledgeWorkspaceProps) {
-  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [jobs, setJobs] = useState<IngestionJobSummary[]>([]);
+  const scope = getScope(session);
+  const initialDocs = getCachedEntry<DocumentSummary[]>(scope, "knowledge:docs", {
+    allowBrowser: "session",
+  });
+  const initialJobs = getCachedEntry<IngestionJobSummary[]>(scope, "knowledge:jobs", {
+    allowBrowser: "session",
+  });
+  const savedQuery = getTabState<string>(
+    scope,
+    "knowledge:lastQuery",
+    "Do orders under 100 pieces qualify for international shipping?",
+  );
+  const initialSearch = getCachedEntry<SearchResponse>(
+    scope,
+    `knowledge:search:${savedQuery.trim()}`,
+    { allowBrowser: "none" },
+  );
+
+  const [documents, setDocuments] = useState<DocumentSummary[]>(
+    () => initialDocs?.data ?? [],
+  );
+  const [jobs, setJobs] = useState<IngestionJobSummary[]>(
+    () => initialJobs?.data ?? [],
+  );
   const [title, setTitle] = useState<string>("International Shipping Policy");
   const [docType, setDocType] = useState<DocumentType>("policy");
   const [accessScope, setAccessScope] = useState<AccessScope>("all_staff");
@@ -74,33 +110,94 @@ export function KnowledgeWorkspace({
   const [targetDocId, setTargetDocId] = useState<string>("new");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  const [query, setQuery] = useState<string>(
-    "Do orders under 100 pieces qualify for international shipping?",
+  const [query, setQueryState] = useState<string>(savedQuery);
+  const [searchResult, setSearchResult] = useState<SearchResponse | null>(
+    () => initialSearch?.data ?? null,
   );
-  const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [expandedExcerpt, setExpandedExcerpt] = useState<ChunkExcerptResponse | null>(null);
+
+  function setQuery(val: string) {
+    setQueryState(val);
+    setTabState(scope, "knowledge:lastQuery", val);
+  }
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(
+    () => databaseReady && (!initialDocs || !initialJobs),
+  );
+  const [isSearching, setIsSearching] = useState<boolean>(false);
 
-  const loadDocs = useCallback(async () => {
-    if (!databaseReady) return;
-    try {
-      const [list, jobList] = await Promise.all([
-        fetchDocuments(),
-        fetchIngestionJobs(),
-      ]);
-      setDocuments(list);
-      setJobs(jobList);
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) {
-        onAuthInvalid();
+  const loadDocs = useCallback(
+    async (force = false) => {
+      if (!databaseReady) return;
+      const docsPlan = getFetchPlan<DocumentSummary[]>(scope, "knowledge:docs", force, {
+        allowBrowser: "session",
+      });
+      const jobsPlan = getFetchPlan<IngestionJobSummary[]>(
+        scope,
+        "knowledge:jobs",
+        force,
+        { allowBrowser: "session" },
+      );
+
+      if (docsPlan.cached) {
+        const cachedDocs = docsPlan.cached.data;
+        setDocuments((prev) =>
+          fingerprintData(prev) === docsPlan.cached?.fingerprint ? prev : cachedDocs,
+        );
+      }
+      if (jobsPlan.cached) {
+        const cachedJobs = jobsPlan.cached.data;
+        setJobs((prev) =>
+          fingerprintData(prev) === jobsPlan.cached?.fingerprint ? prev : cachedJobs,
+        );
+      }
+
+      if (docsPlan.skipNetwork && jobsPlan.skipNetwork) {
+        setIsLoadingDocs(false);
         return;
       }
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load documents.");
-    }
-  }, [databaseReady, onAuthInvalid]);
+
+      if (!docsPlan.silentBackground && !jobsPlan.silentBackground) {
+        setIsLoadingDocs(true);
+      }
+      try {
+        const [list, jobList] = await Promise.all([
+          docsPlan.skipNetwork && docsPlan.cached
+            ? Promise.resolve(docsPlan.cached.data)
+            : fetchDocuments(),
+          jobsPlan.skipNetwork && jobsPlan.cached
+            ? Promise.resolve(jobsPlan.cached.data)
+            : fetchIngestionJobs(),
+        ]);
+        const docsFp = setCachedEntry(scope, "knowledge:docs", list, {
+          persistBrowser: "session",
+        });
+        const jobsFp = setCachedEntry(scope, "knowledge:jobs", jobList, {
+          persistBrowser: "session",
+        });
+        if (!docsPlan.cached || docsFp !== docsPlan.cached.fingerprint || force) {
+          setDocuments(list);
+        }
+        if (!jobsPlan.cached || jobsFp !== jobsPlan.cached.fingerprint || force) {
+          setJobs(jobList);
+        }
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.status === 401) {
+          onAuthInvalid();
+          return;
+        }
+        if (!docsPlan.cached) {
+          setErrorMsg(err instanceof Error ? err.message : "Failed to load documents.");
+        }
+      } finally {
+        setIsLoadingDocs(false);
+      }
+    },
+    [databaseReady, onAuthInvalid, scope],
+  );
 
   useEffect(() => {
     void loadDocs();
@@ -123,7 +220,7 @@ export function KnowledgeWorkspace({
         `Indexed "${res.title}" v${res.version_number} (${res.chunk_count} chunks · ${res.embedded_chunk_count} embedded · ${res.reused_chunk_count} reused).`,
       );
       setSelectedFile(null);
-      await loadDocs();
+      await loadDocs(true);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -157,6 +254,7 @@ export function KnowledgeWorkspace({
     if (e) e.preventDefault();
     if (!query.trim()) return;
     setIsBusy(true);
+    setIsSearching(true);
     setErrorMsg(null);
     setExpandedExcerpt(null);
     try {
@@ -164,6 +262,9 @@ export function KnowledgeWorkspace({
         query: query.trim(),
         top_k: 5,
         provider,
+      });
+      setCachedEntry(scope, `knowledge:search:${query.trim()}`, res, {
+        persistBrowser: "none",
       });
       setSearchResult(res);
     } catch (err) {
@@ -174,6 +275,7 @@ export function KnowledgeWorkspace({
       setErrorMsg(err instanceof Error ? err.message : "Knowledge search failed.");
     } finally {
       setIsBusy(false);
+      setIsSearching(false);
     }
   }
 
@@ -332,13 +434,13 @@ export function KnowledgeWorkspace({
         <div className="space-y-3 border-t pt-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">
-              Indexed Documents ({documents.length})
+              Indexed Documents ({databaseReady && isLoadingDocs && documents.length === 0 ? "…" : documents.length})
             </h2>
             <Button
               type="button"
               variant="outline"
               size="icon-sm"
-              onClick={() => void loadDocs()}
+              onClick={() => void loadDocs(true)}
               aria-label="Refresh documents"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -346,7 +448,9 @@ export function KnowledgeWorkspace({
           </div>
 
           <div className="space-y-2.5">
-            {documents.length === 0 ? (
+            {databaseReady && isLoadingDocs && documents.length === 0 ? (
+              <KnowledgeDocsSkeleton />
+            ) : documents.length === 0 ? (
               <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
                 No company documents indexed yet. Upload a PDF/TXT/CSV or click Index Sample Policy.
               </p>
@@ -379,9 +483,18 @@ export function KnowledgeWorkspace({
 
         <div className="space-y-2 border-t pt-5">
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Ingestion Jobs & Failures ({jobs.length})
+            Ingestion Jobs & Failures ({databaseReady && isLoadingDocs && jobs.length === 0 ? "…" : jobs.length})
           </h3>
-          {jobs.length === 0 ? (
+          {databaseReady && isLoadingDocs && jobs.length === 0 ? (
+            <div className="space-y-1.5" aria-busy="true" aria-label="Loading ingestion jobs">
+              {[0, 1].map((idx) => (
+                <div key={idx} className="flex items-center justify-between rounded-lg border p-2.5">
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-4 w-20 rounded-full" />
+                </div>
+              ))}
+            </div>
+          ) : jobs.length === 0 ? (
             <p className="text-xs text-muted-foreground">No indexing jobs recorded yet.</p>
           ) : (
             <div className="space-y-1.5">
@@ -431,8 +544,21 @@ export function KnowledgeWorkspace({
           </div>
         </form>
 
-        {searchResult ? (
-          <div className="space-y-6">
+        <div
+          className={`h-1 w-full rounded-full transition-opacity duration-150 ${
+            isSearching && Boolean(searchResult) ? "skeleton-shimmer opacity-100" : "opacity-0"
+          }`}
+          aria-hidden="true"
+        />
+
+        {isSearching && !searchResult ? (
+          <KnowledgeSearchSkeleton />
+        ) : searchResult ? (
+          <div
+            className={`space-y-6 transition-opacity duration-150 ${
+              isSearching ? "opacity-65" : "opacity-100"
+            }`}
+          >
             <div className="space-y-3 rounded-xl border bg-muted/20 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
