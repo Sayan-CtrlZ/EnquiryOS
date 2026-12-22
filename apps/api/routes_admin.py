@@ -48,6 +48,7 @@ from apps.api.auth.schemas import (
     WorkspaceFileDownloadResponse,
     WorkspaceFileSummary,
 )
+from apps.api.enquiries.decision import DEFAULT_REQUIRED_FIELDS
 from apps.api.enquiries.errors import (
     ConflictError,
     DomainValidationError,
@@ -55,6 +56,7 @@ from apps.api.enquiries.errors import (
     NotFoundError,
 )
 from apps.api.quotes.repository import get_tenant_rate, list_tenant_rates
+from apps.api.workspace.reminders import DEFAULT_WORKING_DAYS
 
 router = APIRouter(prefix="/v1", tags=["module03"])
 
@@ -473,8 +475,8 @@ def upsert_product_rate(
     rate = RateVersion(
         organisation_id=admin.organisation_id,
         variant_id=variant.id,
-        min_qty=1,
-        max_qty=None,
+        min_qty=payload.min_qty,
+        max_qty=payload.max_qty,
         unit_rate=Decimal(str(payload.unit_rate)),
         currency=payload.currency.strip().upper(),
         rate_version=payload.rate_version.strip(),
@@ -507,10 +509,13 @@ def upsert_product_rate(
         sku=product.sku,
         product_name=product.product_name,
         size=variant.size,
+        min_qty=rate.min_qty,
+        max_qty=rate.max_qty,
         unit_rate=rate.unit_rate,
         currency=rate.currency,
         rate_version=rate.rate_version,
         is_approved=rate.is_approved,
+        effective_from=rate.effective_from,
     )
 
 
@@ -529,6 +534,10 @@ def get_policies(
         default_timezone=org.default_timezone,
         retention_days=org.retention_days,
         external_sends_enabled=org.external_sends_enabled,
+        required_fields=list(org.required_fields_json or DEFAULT_REQUIRED_FIELDS),
+        reminder_delay_business_days=org.reminder_delay_business_days,
+        working_days=list(org.working_days_json or DEFAULT_WORKING_DAYS),
+        auto_send_reminders=org.auto_send_reminders,
     )
 
 
@@ -539,7 +548,7 @@ def update_policies(
     db: DbSession,
     correlation_id: CorrelationId,
 ) -> OrganisationPolicyResponse:
-    """Update retention and outbound safety policies for caller's organisation."""
+    """Update retention, required fields, reminder calendar & safety policies."""
     org = db.get(Organisation, admin.organisation_id)
     if org is None:
         raise NotFoundError("Organisation not found.")
@@ -563,6 +572,25 @@ def update_policies(
         diff["old_external_sends_enabled"] = org.external_sends_enabled
         org.external_sends_enabled = payload.external_sends_enabled
         diff["new_external_sends_enabled"] = org.external_sends_enabled
+    if payload.required_fields is not None:
+        valid_set = set(DEFAULT_REQUIRED_FIELDS)
+        cleaned_req = [f for f in payload.required_fields if f in valid_set]
+        if not cleaned_req:
+            raise DomainValidationError("At least one valid required field must remain selected.")
+        org.required_fields_json = cleaned_req
+        diff["required_fields"] = cleaned_req
+    if (
+        payload.reminder_delay_business_days is not None
+        and payload.reminder_delay_business_days != org.reminder_delay_business_days
+    ):
+        org.reminder_delay_business_days = payload.reminder_delay_business_days
+        diff["reminder_delay_business_days"] = payload.reminder_delay_business_days
+    if payload.working_days is not None:
+        cleaned_days = sorted({d for d in payload.working_days if 0 <= d <= 6})
+        if not cleaned_days:
+            raise DomainValidationError("At least one working day (0-6) must be enabled.")
+        org.working_days_json = cleaned_days
+        diff["working_days"] = cleaned_days
 
     record_audit_event(
         db,
@@ -583,6 +611,10 @@ def update_policies(
         default_timezone=org.default_timezone,
         retention_days=org.retention_days,
         external_sends_enabled=org.external_sends_enabled,
+        required_fields=list(org.required_fields_json or DEFAULT_REQUIRED_FIELDS),
+        reminder_delay_business_days=org.reminder_delay_business_days,
+        working_days=list(org.working_days_json or DEFAULT_WORKING_DAYS),
+        auto_send_reminders=org.auto_send_reminders,
     )
 
 

@@ -247,6 +247,13 @@ class TicketDetailResponse(BaseModel):
     workflow_runs: list[WorkflowRunDetail] = []
     attachments: list[AttachmentSummary] = []
     outbox_messages: list[OutboxMessageSummary] = []
+    customer_id: uuid.UUID | None = None
+    customer_email: str | None = None
+    customer_phone: str | None = None
+    merged_into_ticket_id: uuid.UUID | None = None
+    previous_enquiries: list[dict[str, Any]] = []
+    reminders: list[dict[str, Any]] = []
+    merged_sources: list[dict[str, Any]] = []
     created_at: datetime
     updated_at: datetime
 

@@ -94,6 +94,16 @@ def get_chunk_excerpt(
     )
 
 
+@router.get("/jobs", response_model=list[IngestionJobResponse])
+def list_ingestion_jobs(
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: RuntimeSettings,
+) -> list[IngestionJobResponse]:
+    """List recent document ingestion jobs and any failure summaries within workspace."""
+    return KnowledgeService(settings).list_jobs(db, principal=principal)
+
+
 @router.get("/jobs/{job_id}", response_model=IngestionJobResponse)
 def get_ingestion_job(
     job_id: str,

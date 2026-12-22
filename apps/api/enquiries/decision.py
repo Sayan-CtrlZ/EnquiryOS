@@ -5,6 +5,17 @@ from typing import Literal
 
 from apps.api.enquiries.schemas import DecisionResult, ExtractedEnquiryFields, ValidationIssue
 
+DEFAULT_REQUIRED_FIELDS: tuple[str, ...] = (
+    "product",
+    "colour",
+    "material",
+    "gsm",
+    "quantities_by_size",
+    "printing_choice",
+    "destination",
+    "deadline_date",
+)
+
 _REQUIRED_FIELD_LABELS: list[tuple[str, str]] = [
     ("product", "product type"),
     ("colour", "colour"),
@@ -50,12 +61,16 @@ def evaluate_enquiry_fields(
     fields: ExtractedEnquiryFields,
     raw_message: str,
     extraction_warnings: list[str] | None = None,
+    required_fields: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[list[str], list[ValidationIssue]]:
     """Validate required fields, quantity totals, and safety flags before quoting."""
     missing_fields: list[str] = []
     issues: list[ValidationIssue] = []
+    active_req = set(required_fields) if required_fields is not None else set(DEFAULT_REQUIRED_FIELDS)
 
     for field_name, label in _REQUIRED_FIELD_LABELS:
+        if field_name not in active_req:
+            continue
         value = getattr(fields, field_name)
         if value is None or (isinstance(value, dict) and not value):
             missing_fields.append(field_name)

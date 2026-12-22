@@ -565,6 +565,36 @@ class KnowledgeService:
             for d in docs
         ]
 
+    def list_jobs(
+        self,
+        session: Session,
+        *,
+        principal: AuthPrincipal,
+        limit: int = 20,
+    ) -> list[IngestionJobResponse]:
+        bind_postgres_tenant_context(session, principal.organisation_id)
+        rows = session.scalars(
+            select(IngestionJob)
+            .where(IngestionJob.organisation_id == principal.organisation_id)
+            .order_by(desc(IngestionJob.created_at))
+            .limit(limit)
+        ).all()
+        return [
+            IngestionJobResponse(
+                id=job.id,
+                document_id=job.document_id,
+                version_id=job.version_id,
+                job_type=job.job_type,
+                status=cast(JobStatus, job.status),
+                progress_pct=job.progress_pct,
+                details=job.details_json,
+                error_summary=job.error_summary,
+                created_at=job.created_at,
+                updated_at=job.updated_at,
+            )
+            for job in rows
+        ]
+
     def get_job(
         self,
         session: Session,

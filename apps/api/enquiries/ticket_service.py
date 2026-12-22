@@ -10,6 +10,7 @@ from db.models import (
     FieldHistory,
     Membership,
     Message,
+    Organisation,
     OutboxMessage,
     Quote,
     Ticket,
@@ -59,6 +60,12 @@ from apps.api.quotes.calculator import calculate_draft_quote
 from apps.api.quotes.repository import load_catalog_from_db
 from apps.api.quotes.schemas import QuoteExclusions
 from apps.api.workflow.graph import list_workflow_runs_for_ticket, run_enquiry_workflow
+from apps.api.workspace.reminders import (
+    cancel_active_reminders_for_ticket,
+    detect_reminder_opt_out,
+    list_reminders_for_ticket,
+    reminder_to_record,
+)
 
 _TRACKED_FIELDS: tuple[str, ...] = (
     "product",
@@ -422,8 +429,13 @@ class TicketService:
         worker_runner: ScopedToolRunner | None = None,
     ) -> tuple[list[ValidationIssue], str | None, bool]:
         fields = _ticket_to_fields(ticket)
+        org = session.get(Organisation, ticket.organisation_id)
+        org_req = org.required_fields_json if org is not None else None
         missing_fields, field_issues = evaluate_enquiry_fields(
-            fields, raw_message=raw_text, extraction_warnings=warnings
+            fields,
+            raw_message=raw_text,
+            extraction_warnings=warnings,
+            required_fields=org_req,
         )
         if worker_runner is not None:
             catalog_rows = worker_runner.check_stock_and_rates(
@@ -876,6 +888,25 @@ class TicketService:
 
         wf_run_id: str | None = None
         wf_intent: str | None = matched_ticket.intent
+
+        # Module 07: buyer reply or explicit opt-out automatically cancels scheduled follow-ups
+        if not is_new_ticket:
+            opted_out = detect_reminder_opt_out(req.text)
+            cancel_active_reminders_for_ticket(
+                session,
+                organisation_id=org_id,
+                ticket_id=matched_ticket.id,
+                reason=(
+                    "Buyer opted out of follow-up reminders"
+                    if opted_out
+                    else "Buyer replied before reminder due time"
+                ),
+                buyer_opted_out=opted_out,
+                actor_user_id=principal.user_id if principal is not None else None,
+                actor_role=principal.role if principal is not None else "worker",
+                correlation_id=correlation_id,
+            )
+
         if matched_ticket.stage == "closed":
             matched_ticket.reopen_prompt_pending = True
             matched_ticket.next_action = (
@@ -1139,6 +1170,62 @@ class TicketService:
         attachments = MediaAttachmentService(self._settings).list_attachments_for_ticket(
             session, organisation_id=org_id, ticket_id=ticket.id
         )
+        reminders = [
+            reminder_to_record(r).model_dump(mode="json")
+            for r in list_reminders_for_ticket(session, organisation_id=org_id, ticket_id=ticket.id)
+        ]
+
+        previous_enquiries: list[dict[str, Any]] = []
+        if ticket.customer_id is not None:
+            prev_stmt = (
+                select(Ticket)
+                .where(
+                    Ticket.organisation_id == org_id,
+                    Ticket.customer_id == ticket.customer_id,
+                    Ticket.id != ticket.id,
+                )
+                .order_by(desc(Ticket.updated_at))
+                .limit(10)
+            )
+            if principal is not None and principal.role == "sales_rep":
+                prev_stmt = prev_stmt.where(Ticket.owner_id == principal.user_id)
+            for pt in session.scalars(prev_stmt).all():
+                previous_enquiries.append(
+                    {
+                        "id": str(pt.id),
+                        "stage": pt.stage,
+                        "product": pt.product,
+                        "requested_total_units": pt.requested_total_units,
+                        "due_date": pt.due_date.isoformat() if pt.due_date else None,
+                        "merged_into_ticket_id": (
+                            str(pt.merged_into_ticket_id) if pt.merged_into_ticket_id else None
+                        ),
+                        "updated_at": pt.updated_at.isoformat(),
+                    }
+                )
+
+        merged_sources: list[dict[str, Any]] = []
+        child_stmt = (
+            select(Ticket)
+            .where(
+                Ticket.organisation_id == org_id,
+                Ticket.merged_into_ticket_id == ticket.id,
+            )
+            .order_by(desc(Ticket.updated_at))
+        )
+        for child in session.scalars(child_stmt).all():
+            snap = child.merged_snapshot_json or {}
+            msg_ids = snap.get("message_ids", [])
+            att_ids = snap.get("attachment_ids", [])
+            merged_sources.append(
+                {
+                    "source_ticket_id": str(child.id),
+                    "message_count": len(msg_ids) if isinstance(msg_ids, list) else 0,
+                    "attachment_count": len(att_ids) if isinstance(att_ids, list) else 0,
+                    "closed_reason": child.closed_reason,
+                    "updated_at": child.updated_at.isoformat(),
+                }
+            )
 
         return TicketDetailResponse(
             id=ticket.id,
@@ -1148,6 +1235,15 @@ class TicketService:
             owner_id=ticket.owner_id,
             owner_name=owner.full_name if owner else None,
             customer_name=customer.display_name or customer.external_id if customer else None,
+            customer_id=customer.id if customer else None,
+            customer_email=customer.email or (
+                customer.external_id if customer and "@" in customer.external_id else None
+            ),
+            customer_phone=customer.phone,
+            merged_into_ticket_id=ticket.merged_into_ticket_id,
+            previous_enquiries=previous_enquiries,
+            reminders=reminders,
+            merged_sources=merged_sources,
             next_action=ticket.next_action,
             due_date=ticket.due_date,
             revision=ticket.revision,
@@ -1289,21 +1385,27 @@ class TicketService:
             target = session.get(Ticket, ticket.suggested_match_ticket_id)
             if target is None or target.organisation_id != org_id:
                 raise NotFoundError("Suggested target ticket not found.")
+            moved_msg_ids: list[str] = []
             for msg in list(ticket.messages):
+                moved_msg_ids.append(str(msg.id))
                 msg.ticket_id = target.id
+            moved_att_ids: list[str] = []
             for att in session.scalars(
                 select(Attachment).where(
                     Attachment.organisation_id == org_id,
                     Attachment.ticket_id == ticket.id,
                 )
             ).all():
+                moved_att_ids.append(str(att.id))
                 att.ticket_id = target.id
+            moved_wf_ids: list[str] = []
             for wf in session.scalars(
                 select(WorkspaceFile).where(
                     WorkspaceFile.organisation_id == org_id,
                     WorkspaceFile.ticket_id == ticket.id,
                 )
             ).all():
+                moved_wf_ids.append(str(wf.id))
                 wf.ticket_id = target.id
 
             # Fill missing target specs only without double-counting quantities
@@ -1329,6 +1431,23 @@ class TicketService:
                         "retained unique quantity without double-counting."
                     ),
                 )
+            )
+
+            ticket.merged_into_ticket_id = target.id
+            ticket.merged_snapshot_json = {
+                "prev_stage": ticket.stage,
+                "message_ids": moved_msg_ids,
+                "attachment_ids": moved_att_ids,
+                "workspace_file_ids": moved_wf_ids,
+            }
+            cancel_active_reminders_for_ticket(
+                session,
+                organisation_id=org_id,
+                ticket_id=ticket.id,
+                reason=f"Ticket merged into {str(target.id)[:8]}",
+                actor_user_id=actor_user_id,
+                actor_role=actor_role,
+                correlation_id=correlation_id,
             )
 
             target.revision += 1
@@ -1506,6 +1625,15 @@ class TicketService:
                 ticket.closed_outcome = req.closed_outcome
                 ticket.closed_reason = req.closed_reason.strip()
                 ticket.next_action = f"Closed ({req.closed_outcome}): {ticket.closed_reason}"
+                cancel_active_reminders_for_ticket(
+                    session,
+                    organisation_id=org_id,
+                    ticket_id=ticket.id,
+                    reason="Ticket closed",
+                    actor_user_id=actor_user_id,
+                    actor_role=actor_role,
+                    correlation_id=correlation_id,
+                )
             else:
                 if ticket.stage == "closed":
                     ticket.closed_outcome = None
@@ -1534,6 +1662,108 @@ class TicketService:
         return self.get_ticket_detail(
             session,
             ticket_id,
+            organisation_id=org_id,
+            principal=principal,
+        )
+
+    def unmerge_ticket(
+        self,
+        session: Session,
+        *,
+        ticket_id: uuid.UUID,
+        source_ticket_id: uuid.UUID | None,
+        reason: str | None,
+        principal: AuthPrincipal,
+        correlation_id: str | None = None,
+    ) -> TicketDetailResponse:
+        """Undo a mistaken cross-channel merge by restoring original messages and attachments."""
+        org_id = principal.organisation_id
+        bind_postgres_tenant_context(session, org_id)
+
+        target = session.get(Ticket, ticket_id)
+        if target is None or target.organisation_id != org_id:
+            raise NotFoundError(f"Ticket {ticket_id} not found.")
+        if principal.role == "sales_rep" and target.owner_id != principal.user_id:
+            raise ForbiddenError("Sales representatives can only unmerge assigned tickets.")
+
+        child_stmt = select(Ticket).where(
+            Ticket.organisation_id == org_id,
+            Ticket.merged_into_ticket_id == target.id,
+        )
+        if source_ticket_id is not None:
+            child_stmt = child_stmt.where(Ticket.id == source_ticket_id)
+        else:
+            child_stmt = child_stmt.order_by(desc(Ticket.updated_at)).limit(1)
+
+        source = session.scalar(child_stmt)
+        if source is None:
+            raise DomainValidationError("No merged child ticket is available to unmerge.")
+
+        snap = source.merged_snapshot_json or {}
+        msg_ids = [uuid.UUID(str(mid)) for mid in snap.get("message_ids", [])]
+        att_ids = [uuid.UUID(str(aid)) for aid in snap.get("attachment_ids", [])]
+        wf_ids = [uuid.UUID(str(wid)) for wid in snap.get("workspace_file_ids", [])]
+
+        if msg_ids:
+            for msg in session.scalars(
+                select(Message).where(Message.id.in_(msg_ids), Message.organisation_id == org_id)
+            ).all():
+                msg.ticket_id = source.id
+        if att_ids:
+            for att in session.scalars(
+                select(Attachment).where(
+                    Attachment.id.in_(att_ids), Attachment.organisation_id == org_id
+                )
+            ).all():
+                att.ticket_id = source.id
+        if wf_ids:
+            for wf in session.scalars(
+                select(WorkspaceFile).where(
+                    WorkspaceFile.id.in_(wf_ids), WorkspaceFile.organisation_id == org_id
+                )
+            ).all():
+                wf.ticket_id = source.id
+
+        session.flush()
+        prev_stage = str(snap.get("prev_stage") or "clarifying")
+        if prev_stage == "closed":
+            prev_stage = "clarifying"
+        source.merged_into_ticket_id = None
+        source.merged_snapshot_json = None
+        source.closed_outcome = None
+        source.closed_reason = None
+        source.stage = prev_stage
+        source.next_action = (
+            reason.strip()
+            if reason and reason.strip()
+            else f"Restored from unmerge of ticket {str(target.id)[:8]}."
+        )
+        source.revision += 1
+        target.revision += 1
+
+        record_audit_event(
+            session,
+            organisation_id=org_id,
+            actor_user_id=principal.user_id,
+            actor_role=principal.role,
+            actor_type="human",
+            event_type="ticket.unmerged",
+            resource_type="ticket",
+            resource_id=str(source.id),
+            ticket_id=target.id,
+            correlation_id=correlation_id,
+            diff_summary={
+                "source_ticket_id": str(source.id),
+                "target_ticket_id": str(target.id),
+                "restored_messages": len(msg_ids),
+                "restored_attachments": len(att_ids),
+                "reason": reason,
+            },
+        )
+        session.commit()
+        return self.get_ticket_detail(
+            session,
+            source.id,
             organisation_id=org_id,
             principal=principal,
         )

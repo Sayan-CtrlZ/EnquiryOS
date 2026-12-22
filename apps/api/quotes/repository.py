@@ -93,10 +93,13 @@ def list_tenant_rates(
             sku=product.sku,
             product_name=product.product_name,
             size=variant.size,
+            min_qty=rate.min_qty,
+            max_qty=rate.max_qty,
             unit_rate=rate.unit_rate,
             currency=rate.currency,
             rate_version=rate.rate_version,
             is_approved=rate.is_approved,
+            effective_from=rate.effective_from,
         )
         for rate, variant, product in rows
     ]
@@ -128,8 +131,11 @@ def get_tenant_rate(
         sku=product.sku,
         product_name=product.product_name,
         size=variant.size,
+        min_qty=rate.min_qty,
+        max_qty=rate.max_qty,
         unit_rate=rate.unit_rate,
         currency=rate.currency,
         rate_version=rate.rate_version,
         is_approved=rate.is_approved,
+        effective_from=rate.effective_from,
     )

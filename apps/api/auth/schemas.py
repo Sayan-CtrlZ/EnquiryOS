@@ -99,13 +99,17 @@ class UpdateStaffRequest(BaseModel):
 
 
 class OrganisationPolicyResponse(BaseModel):
-    """Workspace retention and integration safety policies."""
+    """Workspace retention, required fields, reminder calendar, and safety policies."""
 
     organisation_id: uuid.UUID
     organisation_name: str
     default_timezone: str
     retention_days: int
     external_sends_enabled: bool
+    required_fields: list[str]
+    reminder_delay_business_days: int
+    working_days: list[int]
+    auto_send_reminders: bool
 
 
 class UpdatePolicyRequest(BaseModel):
@@ -114,6 +118,9 @@ class UpdatePolicyRequest(BaseModel):
     default_timezone: str | None = Field(default=None, min_length=1, max_length=64)
     retention_days: int | None = Field(default=None, ge=7, le=3650)
     external_sends_enabled: bool | None = None
+    required_fields: list[str] | None = None
+    reminder_delay_business_days: int | None = Field(default=None, ge=1, le=30)
+    working_days: list[int] | None = None
 
 
 class CreateRateRequest(BaseModel):
@@ -130,6 +137,8 @@ class CreateRateRequest(BaseModel):
     currency: str = Field(default="USD", min_length=3, max_length=3)
     rate_version: str = Field(min_length=1, max_length=64)
     warehouse: str = Field(default="Main Warehouse", min_length=1, max_length=80)
+    min_qty: int = Field(default=1, ge=1)
+    max_qty: int | None = Field(default=None, ge=1)
 
 
 class TenantRateRecord(BaseModel):
@@ -139,10 +148,13 @@ class TenantRateRecord(BaseModel):
     sku: str
     product_name: str
     size: str
+    min_qty: int = 1
+    max_qty: int | None = None
     unit_rate: DecimalStr
     currency: str
     rate_version: str
     is_approved: bool
+    effective_from: datetime | None = None
 
 
 class WorkspaceFileCreateRequest(BaseModel):
