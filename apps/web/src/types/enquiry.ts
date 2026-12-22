@@ -1,0 +1,661 @@
+export type ModelProvider = "mock" | "groq";
+
+export interface EvidenceSpan {
+  field_name: string;
+  quote: string;
+  source: "current_message" | "prior_message";
+}
+
+export interface ExtractedEnquiryFields {
+  product: string | null;
+  colour: string | null;
+  material: string | null;
+  gsm: number | null;
+  requested_total_units: number | null;
+  quantities_by_size: Record<string, number> | null;
+  printing_choice: string | null;
+  destination: string | null;
+  deadline_raw: string | null;
+  deadline_date: string | null;
+  notes: string | null;
+}
+
+export interface ValidationIssue {
+  code: string;
+  severity: "error" | "warning";
+  field_name: string | null;
+  message: string;
+}
+
+export interface DecisionResult {
+  status: "ready" | "needs_clarification" | "needs_review";
+  is_complete: boolean;
+  missing_fields: string[];
+  issues: ValidationIssue[];
+  clarification_question: string | null;
+  next_step: string;
+}
+
+export interface StockShortfall {
+  sku: string;
+  size: string;
+  requested_units: number;
+  available_units: number;
+  shortfall_units: number;
+  warehouse: string;
+  checked_at: string;
+}
+
+export interface QuoteLine {
+  sku: string;
+  product_name: string;
+  colour: string;
+  material: string;
+  gsm: number;
+  size: string;
+  quantity: number;
+  available_units: number;
+  shortfall_units: number;
+  unit_rate: string;
+  line_total: string;
+  currency: string;
+  rate_version: string;
+}
+
+export interface QuoteExclusions {
+  freight: string;
+  tax: string;
+  delivery: string;
+}
+
+export interface QuoteDraft {
+  status:
+    | "ready"
+    | "blocked_incomplete"
+    | "blocked_stock_shortfall"
+    | "blocked_no_match"
+    | "blocked_mixed_currency";
+  can_send: boolean;
+  send_blocked_reason: string;
+  matched_sku: string | null;
+  lines: QuoteLine[];
+  goods_subtotal: string | null;
+  currency: string | null;
+  exclusions: QuoteExclusions;
+  stock_checked_at: string | null;
+  stock_shortfalls: StockShortfall[];
+  notes: string[];
+}
+
+export interface ModelUsage {
+  provider: string;
+  model_id: string;
+  prompt_version: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  latency_ms: number;
+  status: "success" | "timeout" | "rate_limited" | "schema_error" | "error" | "skipped";
+}
+
+export interface EnquiryEvaluationResponse {
+  correlation_id: string;
+  original_message: string;
+  prior_message: string | null;
+  extraction_status: "success" | "timeout" | "error" | "manual";
+  reference_time: string;
+  timezone: string;
+  fields: ExtractedEnquiryFields;
+  evidence: EvidenceSpan[];
+  decision: DecisionResult;
+  quote: QuoteDraft;
+  elapsed_ms: number;
+  model_usage: ModelUsage;
+  error: string | null;
+}
+
+export interface CatalogProductRow {
+  sku: string;
+  product_name: string;
+  colour: string;
+  material: string;
+  gsm: number;
+  size: string;
+  available_units: number;
+  unit_rate: string;
+  currency: string;
+  rate_version: string;
+  stock_checked_at: string;
+  warehouse: string;
+}
+
+export interface LabelledEnquiryCase {
+  id: string;
+  title: string;
+  category: string;
+  message: string;
+  prior_message: string | null;
+  expected_status: string;
+  expected_quote_subtotal: string | null;
+  expected_currency: string | null;
+  expected_issues: string[];
+}
+
+export interface FixturesResponse {
+  products: CatalogProductRow[];
+  enquiries: {
+    dataset_version: string;
+    reference_time: string;
+    timezone: string;
+    cases: LabelledEnquiryCase[];
+  };
+}
+
+export interface HealthResponse {
+  status: string;
+  module: string;
+  model_provider: ModelProvider;
+  groq_configured: boolean;
+  database_ready?: boolean;
+}
+
+export type TicketStage =
+  | "new"
+  | "clarifying"
+  | "ready"
+  | "in_review"
+  | "approved"
+  | "sent"
+  | "closed";
+
+export interface IngestMessagePayload {
+  channel: string;
+  external_id: string;
+  provider_message_id: string;
+  text: string;
+  thread_reference: string | null;
+  file_ids?: string[];
+  buyer_timezone: string | null;
+  sender_name?: string | null;
+  provider?: ModelProvider;
+  simulate_transcription_failure?: boolean;
+}
+
+export interface AttachmentSummary {
+  id: string;
+  ticket_id: string | null;
+  message_id: string | null;
+  media_type: string;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  transcription_status: string;
+  transcript_text: string | null;
+  transcript_language: string | null;
+  transcript_segments: Array<{
+    start_sec: number;
+    end_sec: number;
+    text: string;
+    confidence: number;
+  }> | null;
+  uncertain_numbers: Array<{
+    token: string;
+    context: string;
+    reason: string;
+    start_sec?: number | null;
+  }> | null;
+  transcription_error: string | null;
+  sample_id: string | null;
+  storage_location: string | null;
+  staff_notes: string | null;
+  confirmation_required: boolean;
+  gsm_confirmed: boolean;
+  composition_confirmed: boolean;
+  confirmed_at: string | null;
+  created_at: string;
+}
+
+export interface OutboxMessageSummary {
+  id: string;
+  ticket_id: string | null;
+  quote_id: string | null;
+  idempotency_key: string;
+  channel: string;
+  recipient: string;
+  subject: string | null;
+  body_text: string;
+  status: string;
+  attempts: number;
+  provider_message_id: string | null;
+  provider_response: Record<string, unknown> | null;
+  error_message: string | null;
+  reconciled_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebChatSessionResponse {
+  session_id: string;
+  thread_reference: string;
+  conversation_token: string;
+  last_event_id: number;
+  expires_at: string;
+}
+
+export interface WebChatMessageResponse {
+  session_id: string;
+  ticket_id: string;
+  job_id: string;
+  deduplicated: boolean;
+  stage: string;
+  revision: number;
+  last_event_id: number;
+}
+
+export interface SseFrameItem {
+  id: string;
+  event: string;
+  data: Record<string, unknown>;
+}
+
+export interface ChannelsStatusResponse {
+  external_sends_enabled: boolean;
+  stt_backend: string;
+  whisper_model_size: string;
+  manual_queue_count: number;
+  channels: Record<string, Record<string, unknown>>;
+}
+
+export interface IngestMessageResponse {
+  ticket_id: string;
+  job_id: string;
+  deduplicated: boolean;
+  stage: TicketStage;
+  revision: number;
+  reopen_prompt_pending: boolean;
+  suggested_match_ticket_id: string | null;
+}
+
+export interface MessageRecord {
+  id: string;
+  channel: string;
+  provider_message_id: string;
+  external_id: string;
+  thread_reference: string | null;
+  direction: string;
+  raw_text: string;
+  quoted_text?: string | null;
+  metadata_json?: Record<string, unknown> | null;
+  buyer_timezone: string;
+  job_id: string;
+  processing_status: string;
+  created_at: string;
+}
+
+export interface FieldHistoryRecord {
+  id: string;
+  field_name: string;
+  old_value: unknown;
+  new_value: unknown;
+  source_message_id: string | null;
+  evidence_span: string | null;
+  author_type: string;
+  author_id: string | null;
+  confirmation_status: string;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface PersistedQuoteLine {
+  id: string;
+  sku: string;
+  size: string;
+  quantity: number;
+  available_units: number;
+  shortfall_units: number;
+  unit_rate: string;
+  line_total: string;
+  currency: string;
+  rate_version: string;
+}
+
+export interface PersistedQuoteSummary {
+  id: string;
+  ticket_id: string;
+  ticket_revision: number;
+  quote_revision: number;
+  status: string;
+  matched_sku: string | null;
+  goods_subtotal: string;
+  discount_total?: string;
+  currency: string;
+  exclusions: QuoteExclusions;
+  stock_checked_at: string | null;
+  pdf_ready?: boolean;
+  approval_snapshot_hash?: string | null;
+  approved_recipient?: string | null;
+  terms_summary?: string | null;
+  is_valid: boolean;
+  invalidation_reason: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  sent_at: string | null;
+  delivery_channel: string | null;
+  delivery_simulation_id: string | null;
+  outbox_id?: string | null;
+  outbox_status?: string | null;
+  created_at: string;
+  lines: PersistedQuoteLine[];
+  approvals?: ApprovalRecordSummary[];
+}
+
+export interface ApprovalRecordSummary {
+  id: string;
+  quote_id: string;
+  quote_revision: number;
+  actor_user_id: string | null;
+  actor_role: string;
+  decision: string;
+  reason: string | null;
+  snapshot_hash: string;
+  recipient: string | null;
+  total_amount: string;
+  currency: string;
+  created_at: string;
+}
+
+export interface ToolCallSummary {
+  id: string;
+  tool_name: string;
+  redacted_args: Record<string, unknown> | null;
+  outcome: string;
+  error_code: string | null;
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface CheckpointSummary {
+  id: string;
+  node_name: string;
+  step_index: number;
+  state_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface WorkflowRunDetail {
+  id: string;
+  ticket_id: string;
+  message_id: string | null;
+  correlation_id: string | null;
+  intent: string;
+  status: string;
+  current_node: string;
+  tool_call_count: number;
+  max_tool_calls: number;
+  latency_ms: number;
+  manual_task_reason: string | null;
+  state_snapshot: Record<string, unknown>;
+  tool_calls: ToolCallSummary[];
+  checkpoints: CheckpointSummary[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TicketListItem {
+  id: string;
+  stage: TicketStage;
+  owner_name: string | null;
+  customer_name: string | null;
+  channel: string | null;
+  thread_reference: string | null;
+  next_action: string;
+  due_date: string | null;
+  revision: number;
+  product: string | null;
+  requested_total_units: number | null;
+  active_quote_subtotal: string | null;
+  active_quote_currency: string | null;
+  reopen_prompt_pending: boolean;
+  suggested_match_ticket_id: string | null;
+  updated_at: string;
+}
+
+export interface TicketDetailResponse {
+  id: string;
+  organisation_id: string;
+  stage: TicketStage;
+  intent: string;
+  owner_id: string | null;
+  owner_name: string | null;
+  customer_name: string | null;
+  next_action: string;
+  due_date: string | null;
+  revision: number;
+  thread_reference: string | null;
+  closed_outcome: string | null;
+  closed_reason: string | null;
+  reopen_prompt_pending: boolean;
+  suggested_match_ticket_id: string | null;
+  suggested_match_reason: string | null;
+  buyer_timezone: string;
+  fields: ExtractedEnquiryFields;
+  issues: ValidationIssue[];
+  clarification_question: string | null;
+  permitted_actions: string[];
+  messages: MessageRecord[];
+  field_history: FieldHistoryRecord[];
+  active_quote: PersistedQuoteSummary | null;
+  quotes: PersistedQuoteSummary[];
+  workflow_runs?: WorkflowRunDetail[];
+  attachments?: AttachmentSummary[];
+  outbox_messages?: OutboxMessageSummary[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TicketPatchPayload {
+  expected_revision: number;
+  fields?: ExtractedEnquiryFields | null;
+  correction_reason?: string | null;
+  stage?: TicketStage | null;
+  next_action?: string | null;
+  owner_id?: string | null;
+  closed_outcome?: "won" | "lost" | "withdrawn" | null;
+  closed_reason?: string | null;
+  reopen_action?: "reopen" | "keep_closed" | "split_new" | null;
+  merge_action?: "confirm" | "dismiss" | null;
+}
+
+export type StaffRole = "sales_rep" | "approver" | "admin";
+
+export interface AuthSessionResponse {
+  user: {
+    id: string;
+    email: string;
+    full_name: string;
+    is_active: boolean;
+  };
+  organisation: {
+    id: string;
+    slug: string;
+    name: string;
+    default_timezone: string;
+  };
+  membership: {
+    role: StaffRole;
+    can_approve_quotes: boolean;
+    is_active: boolean;
+  };
+  access_token?: string | null;
+  capabilities: string[];
+}
+
+export interface AdminStaffMember {
+  id: string;
+  email: string;
+  full_name: string;
+  role: StaffRole;
+  can_approve_quotes: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface OrganisationPolicyResponse {
+  organisation_id: string;
+  organisation_name: string;
+  default_timezone: string;
+  retention_days: number;
+  external_sends_enabled: boolean;
+}
+
+export interface TenantRateRecord {
+  id: string;
+  sku: string;
+  product_name: string;
+  size: string;
+  unit_rate: string;
+  currency: string;
+  rate_version: string;
+  is_approved: boolean;
+}
+
+export interface AuditEventRecord {
+  id: string;
+  actor_user_id: string | null;
+  actor_role: string;
+  actor_type: string;
+  event_type: string;
+  resource_type: string;
+  resource_id: string;
+  ticket_id: string | null;
+  correlation_id: string | null;
+  diff_summary: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export type DocumentType = "policy" | "faq" | "shipping_rule" | "catalogue" | "other";
+export type AccessScope = "all_staff" | "approvers_only" | "admin_only";
+export type ChunkStrategy = "fixed_400" | "section";
+
+export interface DocumentVersionSummary {
+  id: string;
+  version_number: number;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  status: string;
+  parser_backend: string;
+  chunk_strategy: ChunkStrategy;
+  effective_from: string | null;
+  effective_to: string | null;
+  is_active: boolean;
+  chunk_count: number;
+  reused_chunk_count: number;
+  embedded_chunk_count: number;
+  retired_chunk_count: number;
+  created_at: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  document_type: DocumentType;
+  access_scope: AccessScope;
+  active_version_id: string | null;
+  created_at: string;
+  updated_at: string;
+  versions: DocumentVersionSummary[];
+}
+
+export interface DocumentUploadResponse {
+  document_id: string;
+  version_id: string;
+  job_id: string;
+  title: string;
+  version_number: number;
+  status: string;
+  parser_backend: string;
+  chunk_strategy: ChunkStrategy;
+  chunk_count: number;
+  reused_chunk_count: number;
+  embedded_chunk_count: number;
+  retired_chunk_count: number;
+}
+
+export interface ChunkExcerptResponse {
+  id: string;
+  document_id: string;
+  document_title: string;
+  version_id: string;
+  version_number: number;
+  section_id: string;
+  section_title: string | null;
+  page_number: number | null;
+  row_reference: string | null;
+  chunk_strategy: string;
+  token_count: number;
+  content: string;
+  content_hash: string;
+  ocr_uncertain: boolean;
+  reused_embedding: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+}
+
+export interface SearchCitation {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  version_id: string;
+  version_number: number;
+  section_id: string;
+  section_title: string | null;
+  page_number: number | null;
+  row_reference: string | null;
+  excerpt: string;
+  content: string;
+  content_hash: string;
+  ocr_uncertain: boolean;
+  is_expired: boolean;
+  vector_score: number;
+  bm25_score: number;
+  rrf_score: number;
+  rerank_score: number;
+}
+
+export interface SearchResponse {
+  query: string;
+  status: "answered" | "needs_review";
+  needs_review_reason: string | null;
+  answer: string;
+  citations: SearchCitation[];
+  cache_hit: boolean;
+  elapsed_ms: number;
+  candidates_considered: number;
+  embedding_model: string;
+  embedding_dim: number;
+  warning: string | null;
+}
+
+export interface ProcessEnquiryPayload {
+  message: string;
+  prior_message: string | null;
+  reference_time: string | null;
+  timezone: string | null;
+  provider: ModelProvider;
+  simulate_timeout: boolean;
+  stock_overrides: Record<string, number> | null;
+}
+
+export interface RecalculateEnquiryPayload {
+  original_message: string;
+  prior_message: string | null;
+  fields: ExtractedEnquiryFields;
+  evidence: EvidenceSpan[];
+  reference_time: string | null;
+  timezone: string | null;
+  stock_overrides: Record<string, number> | null;
+}

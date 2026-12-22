@@ -1,0 +1,862 @@
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  Copy,
+  Lock,
+  LogOut,
+  Moon,
+  Play,
+  RefreshCw,
+  Sun,
+} from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { CatalogDrawer } from "./components/CatalogDrawer";
+import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
+import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
+import { KnowledgeWorkspace } from "./components/KnowledgeWorkspace";
+import { OriginalMessagePanel } from "./components/OriginalMessagePanel";
+import { QuotePanel } from "./components/QuotePanel";
+import { StatusBadge } from "./components/StatusBadge";
+import { TicketsWorkspace } from "./components/TicketsWorkspace";
+import {
+  ApiRequestError,
+  fetchAuthMe,
+  fetchFixtures,
+  fetchHealth,
+  loginStaff,
+  logoutStaff,
+  processEnquiry,
+  recalculateEnquiry,
+} from "./services/api";
+import type {
+  AuthSessionResponse,
+  CatalogProductRow,
+  EnquiryEvaluationResponse,
+  EvidenceSpan,
+  ExtractedEnquiryFields,
+  HealthResponse,
+  LabelledEnquiryCase,
+  ModelProvider,
+} from "./types/enquiry";
+
+const DEFAULT_REFERENCE_TIME = "2026-12-22T10:00:00+04:00";
+const DEFAULT_TIMEZONE = "Asia/Dubai";
+const DEFAULT_MESSAGE =
+  "Can you quote 500 black cotton T-shirts, 220 GSM, 200 M, 300 L, plain, delivered to Dubai before 15 January 2027?";
+
+export function App() {
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    document.documentElement.classList.contains("dark"),
+  );
+  const [activeView, setActiveView] = useState<
+    "prototype" | "tickets" | "knowledge" | "governance"
+  >("tickets");
+
+  const [session, setSession] = useState<AuthSessionResponse | null>(null);
+  const [loginEmail, setLoginEmail] = useState<string>("lead@enquiryos.local");
+  const [loginPassword, setLoginPassword] = useState<string>("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [products, setProducts] = useState<CatalogProductRow[]>([]);
+  const [cases, setCases] = useState<LabelledEnquiryCase[]>([]);
+  const [selectedScenario, setSelectedScenario] = useState<string>("");
+
+  const [message, setMessage] = useState<string>(DEFAULT_MESSAGE);
+  const [priorMessage, setPriorMessage] = useState<string>("");
+  const [showPriorContext, setShowPriorContext] = useState<boolean>(false);
+  const [referenceTime, setReferenceTime] = useState<string>(DEFAULT_REFERENCE_TIME);
+  const [timezone, setTimezone] = useState<string>(DEFAULT_TIMEZONE);
+  const [provider, setProvider] = useState<ModelProvider>("mock");
+  const [simulateTimeout, setSimulateTimeout] = useState<boolean>(false);
+  const [overrideLargeStock280, setOverrideLargeStock280] = useState<boolean>(false);
+
+  const [evaluation, setEvaluation] = useState<EnquiryEvaluationResponse | null>(null);
+  const [editableFields, setEditableFields] = useState<ExtractedEnquiryFields>({
+    product: null,
+    colour: null,
+    material: null,
+    gsm: null,
+    requested_total_units: null,
+    quantities_by_size: null,
+    printing_choice: null,
+    destination: null,
+    deadline_raw: null,
+    deadline_date: null,
+    notes: null,
+  });
+  const [highlightedEvidence, setHighlightedEvidence] = useState<EvidenceSpan | null>(null);
+
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isRecalculating, setIsRecalculating] = useState<boolean>(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [copiedQuestion, setCopiedQuestion] = useState<boolean>(false);
+
+  function toggleTheme() {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    document.documentElement.classList.toggle("dark", nextDark);
+    try {
+      localStorage.setItem("enquiryos-theme", nextDark ? "dark" : "light");
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function loadInitialData() {
+      try {
+        const [healthRes, fixturesRes, meRes] = await Promise.all([
+          fetchHealth(),
+          fetchFixtures(),
+          fetchAuthMe().catch((err) => {
+            if (err instanceof ApiRequestError && err.status === 401) {
+              return null;
+            }
+            return null;
+          }),
+        ]);
+        if (!active) return;
+        setHealth(healthRes);
+        setSession(meRes);
+        setProvider(
+          healthRes.model_provider === "groq" && healthRes.groq_configured
+            ? "groq"
+            : "mock",
+        );
+        setProducts(fixturesRes.products);
+        setCases(fixturesRes.enquiries.cases);
+        if (fixturesRes.enquiries.reference_time) {
+          setReferenceTime(fixturesRes.enquiries.reference_time);
+        }
+        if (fixturesRes.enquiries.timezone) {
+          setTimezone(fixturesRes.enquiries.timezone);
+        }
+      } catch (err) {
+        if (!active) return;
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : "Could not reach backend API.",
+        );
+      }
+    }
+    void loadInitialData();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSigningIn(true);
+    setAuthError(null);
+    try {
+      const authenticated = await loginStaff(loginEmail, loginPassword);
+      setSession(authenticated);
+      setLoginPassword("");
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setIsSigningIn(false);
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      await logoutStaff();
+    } catch {
+      // Clear local session state even if session was already revoked
+    }
+    setSession(null);
+    if (activeView === "governance") {
+      setActiveView("tickets");
+    }
+  }
+
+  const canOpenGovernance = Boolean(
+    session &&
+      (session.capabilities.includes("audit:read") ||
+        session.capabilities.includes("admin:manage")),
+  );
+
+  const currentStockOverrides = overrideLargeStock280
+    ? { "TSH-BLK-220:L": 280 }
+    : null;
+
+  async function runProcess(opts?: {
+    nextMessage?: string;
+    nextPrior?: string;
+    nextTimeout?: boolean;
+    nextOverrides?: Record<string, number> | null;
+  }) {
+    const msgToRun = opts?.nextMessage ?? message;
+    const priorToRun = opts?.nextPrior ?? priorMessage;
+    const timeoutToRun = opts?.nextTimeout ?? simulateTimeout;
+    const overridesToRun =
+      opts?.nextOverrides !== undefined
+        ? opts?.nextOverrides
+        : currentStockOverrides;
+
+    setIsProcessing(true);
+    setApiError(null);
+    setHighlightedEvidence(null);
+    try {
+      const result = await processEnquiry({
+        message: msgToRun,
+        prior_message: priorToRun.trim() ? priorToRun : null,
+        reference_time: referenceTime.trim() || null,
+        timezone: timezone.trim() || null,
+        provider,
+        simulate_timeout: timeoutToRun,
+        stock_overrides: overridesToRun,
+      });
+      setEvaluation(result);
+      setEditableFields(result.fields);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : "Failed to process enquiry.");
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+
+  async function handleRecalculate(nextFields: ExtractedEnquiryFields) {
+    setIsRecalculating(true);
+    setApiError(null);
+    try {
+      const result = await recalculateEnquiry({
+        original_message: evaluation?.original_message ?? message,
+        prior_message: evaluation?.prior_message ?? (priorMessage.trim() || null),
+        fields: nextFields,
+        evidence: evaluation?.evidence ?? [],
+        reference_time: referenceTime.trim() || null,
+        timezone: timezone.trim() || null,
+        stock_overrides: currentStockOverrides,
+      });
+      setEvaluation(result);
+      setEditableFields(result.fields);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : "Recalculation failed.");
+    } finally {
+      setIsRecalculating(false);
+    }
+  }
+
+  function applyScenario(value: string) {
+    setSelectedScenario(value);
+    const completeMsg =
+      "Can you quote 500 black cotton T-shirts, 220 GSM, 200 M, 300 L, plain, delivered to Dubai before 15 January 2027?";
+
+    if (value === "preset:complete") {
+      setMessage(completeMsg);
+      setPriorMessage("");
+      setShowPriorContext(false);
+      setSimulateTimeout(false);
+      setOverrideLargeStock280(false);
+      void runProcess({ nextMessage: completeMsg, nextPrior: "", nextTimeout: false, nextOverrides: null });
+      return;
+    }
+
+    if (value === "preset:missing") {
+      const msg =
+        "Can you quote 500 black cotton T-shirts, 220 GSM, plain, delivered to Dubai before 15 January 2027?";
+      setMessage(msg);
+      setPriorMessage("");
+      setShowPriorContext(false);
+      setSimulateTimeout(false);
+      setOverrideLargeStock280(false);
+      void runProcess({ nextMessage: msg, nextPrior: "", nextTimeout: false, nextOverrides: null });
+      return;
+    }
+
+    if (value === "preset:conflict") {
+      const msg =
+        "Can you quote 500 black cotton T-shirts, 220 GSM, 200 M, 330 L, plain, delivered to Dubai before 15 January 2027?";
+      setMessage(msg);
+      setPriorMessage("");
+      setShowPriorContext(false);
+      setSimulateTimeout(false);
+      setOverrideLargeStock280(false);
+      void runProcess({ nextMessage: msg, nextPrior: "", nextTimeout: false, nextOverrides: null });
+      return;
+    }
+
+    if (value === "preset:stock") {
+      setMessage(completeMsg);
+      setPriorMessage("");
+      setShowPriorContext(false);
+      setSimulateTimeout(false);
+      setOverrideLargeStock280(true);
+      void runProcess({
+        nextMessage: completeMsg,
+        nextPrior: "",
+        nextTimeout: false,
+        nextOverrides: { "TSH-BLK-220:L": 280 },
+      });
+      return;
+    }
+
+    if (value === "preset:timeout") {
+      setMessage(completeMsg);
+      setPriorMessage("");
+      setShowPriorContext(false);
+      setSimulateTimeout(true);
+      setOverrideLargeStock280(false);
+      void runProcess({ nextMessage: completeMsg, nextPrior: "", nextTimeout: true, nextOverrides: null });
+      return;
+    }
+
+    const chosen = cases.find((c) => `case:${c.id}` === value);
+    if (chosen) {
+      const prior = chosen.prior_message ?? "";
+      setMessage(chosen.message);
+      setPriorMessage(prior);
+      setShowPriorContext(Boolean(prior));
+      setSimulateTimeout(false);
+      setOverrideLargeStock280(false);
+      void runProcess({
+        nextMessage: chosen.message,
+        nextPrior: prior,
+        nextTimeout: false,
+        nextOverrides: null,
+      });
+    }
+  }
+
+  async function handleCopyQuestion(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedQuestion(true);
+      window.setTimeout(() => setCopiedQuestion(false), 1500);
+    } catch {
+      setCopiedQuestion(false);
+    }
+  }
+
+  const badgeStatus = evaluation
+    ? evaluation.extraction_status === "timeout"
+      ? "timeout"
+      : evaluation.extraction_status === "error"
+        ? "error"
+        : evaluation.decision.status
+    : null;
+
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-20 w-full border-b bg-background/95 backdrop-blur-xs">
+        <div className="flex h-14 w-full items-center justify-between gap-4 px-5 lg:px-8">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+                EO
+              </div>
+              <span className="text-sm font-semibold tracking-tight text-foreground">
+                EnquiryOS
+              </span>
+            </div>
+
+            <div className="flex items-center rounded-xl border bg-muted/40 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveView("tickets")}
+                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  activeView === "tickets"
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Tickets
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView("knowledge")}
+                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  activeView === "knowledge"
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Knowledge
+              </button>
+              {canOpenGovernance ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveView("governance")}
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                    activeView === "governance"
+                      ? "bg-background text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Admin & Audit
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setActiveView("prototype")}
+                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  activeView === "prototype"
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Quick Prototype
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {session ? (
+              <div className="flex items-center gap-2">
+                <span className="hidden text-xs text-muted-foreground sm:inline">
+                  {session.user.full_name}
+                </span>
+                <Badge variant="outline" className="text-[11px]">
+                  {session.membership.role}
+                </Badge>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => void handleSignOut()}
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ) : null}
+            {activeView === "prototype" ? (
+              <Select value={selectedScenario} onValueChange={applyScenario}>
+                <SelectTrigger size="sm" aria-label="Load sample scenario" className="w-60 text-xs sm:w-72">
+                  <SelectValue placeholder="Load sample enquiry" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectGroup>
+                    <SelectLabel>Acceptance Scenarios</SelectLabel>
+                    <SelectItem value="preset:complete" className="text-xs">
+                      1. Complete Quote (USD 2,100)
+                    </SelectItem>
+                    <SelectItem value="preset:missing" className="text-xs">
+                      2. Missing Size Split
+                    </SelectItem>
+                    <SelectItem value="preset:conflict" className="text-xs">
+                      3. Total Conflict (330 L vs 500)
+                    </SelectItem>
+                    <SelectItem value="preset:stock" className="text-xs">
+                      4. Stock Shortfall (280 L available)
+                    </SelectItem>
+                    <SelectItem value="preset:timeout" className="text-xs">
+                      5. Model Timeout Fallback
+                    </SelectItem>
+                  </SelectGroup>
+                  {cases.length > 0 ? (
+                    <>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>Sample Enquiries ({cases.length})</SelectLabel>
+                        {cases.map((c) => (
+                          <SelectItem key={c.id} value={`case:${c.id}`} className="text-xs">
+                            {c.id}: {c.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            ) : null}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {activeView === "tickets" || activeView === "knowledge" || activeView === "governance" ? (
+        !session ? (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <form
+              onSubmit={(e) => void handleSignIn(e)}
+              className="w-full max-w-md space-y-5 rounded-xl border bg-card p-7"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-foreground" />
+                  <h2 className="text-base font-semibold text-foreground">
+                    Workspace Sign-In
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Sign in with your verified workspace account to access enquiries,
+                  tenant rates, approvals, and audit trails.
+                </p>
+              </div>
+
+              {authError ? (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="text-xs">{authError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-email" className="text-xs text-muted-foreground">
+                    Staff Email
+                  </Label>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-password" className="text-xs text-muted-foreground">
+                    Password
+                  </Label>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full" disabled={isSigningIn}>
+                {isSigningIn ? "Signing in..." : "Sign In to Workspace"}
+              </Button>
+
+              <p className="font-mono-tabular text-[11px] leading-relaxed text-muted-foreground">
+                Seeded local roles: rep@enquiryos.local · lead@enquiryos.local ·
+                admin@enquiryos.local
+              </p>
+            </form>
+          </div>
+        ) : activeView === "knowledge" ? (
+          <KnowledgeWorkspace
+            databaseReady={Boolean(health?.database_ready)}
+            provider={provider}
+            session={session}
+            onAuthInvalid={() => setSession(null)}
+          />
+        ) : activeView === "governance" && canOpenGovernance ? (
+          <GovernanceWorkspace
+            session={session}
+            onAuthInvalid={() => {
+              setSession(null);
+              setActiveView("tickets");
+            }}
+          />
+        ) : (
+          <TicketsWorkspace
+            databaseReady={Boolean(health?.database_ready)}
+            provider={provider}
+            session={session}
+            onAuthInvalid={() => setSession(null)}
+          />
+        )
+      ) : (
+      <main className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12">
+        {/* Left pane: Intake composer & original message */}
+        <section className="flex flex-col gap-5 border-b p-5 lg:col-span-5 lg:border-r lg:border-b-0 lg:p-8">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                Buyer Enquiry
+              </h2>
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                onClick={() => setShowPriorContext((prev) => !prev)}
+                className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
+              >
+                {showPriorContext ? "Remove prior message" : "+ Add prior message"}
+              </Button>
+            </div>
+
+            {showPriorContext ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="prior-message-input" className="text-xs text-muted-foreground">
+                  Prior Message Context
+                </Label>
+                <Textarea
+                  id="prior-message-input"
+                  rows={2}
+                  value={priorMessage}
+                  onChange={(e) => setPriorMessage(e.target.value)}
+                  placeholder="Initial buyer enquiry..."
+                  className="text-sm"
+                />
+              </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="buyer-message-input" className="sr-only">
+                Buyer Enquiry Message
+              </Label>
+              <Textarea
+                id="buyer-message-input"
+                rows={6}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Paste a buyer message..."
+                className="min-h-36 text-sm leading-relaxed"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="provider-select" className="text-xs text-muted-foreground">
+                  Provider
+                </Label>
+                <Select
+                  value={provider}
+                  onValueChange={(value) => setProvider(value as ModelProvider)}
+                >
+                  <SelectTrigger id="provider-select" className="w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mock" className="text-xs">
+                      mock (offline)
+                    </SelectItem>
+                    <SelectItem
+                      value="groq"
+                      disabled={health !== null && !health.groq_configured}
+                      className="text-xs"
+                    >
+                      groq {health?.groq_configured ? "(live)" : "(no key)"}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="timezone-input" className="text-xs text-muted-foreground">
+                  Timezone
+                </Label>
+                <Input
+                  id="timezone-input"
+                  name="timezone"
+                  type="text"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  className="font-mono-tabular text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="reference-time-input" className="text-xs text-muted-foreground">
+                  Reference Time
+                </Label>
+                <Input
+                  id="reference-time-input"
+                  name="reference_time"
+                  type="text"
+                  value={referenceTime}
+                  onChange={(e) => setReferenceTime(e.target.value)}
+                  className="font-mono-tabular text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <Label htmlFor="stock-override-checkbox" className="cursor-pointer gap-2 text-xs font-normal text-muted-foreground">
+                  <Checkbox
+                    id="stock-override-checkbox"
+                    checked={overrideLargeStock280}
+                    onCheckedChange={(checked) => setOverrideLargeStock280(checked === true)}
+                  />
+                  <span>L stock = 280</span>
+                </Label>
+
+                <Label htmlFor="timeout-checkbox" className="cursor-pointer gap-2 text-xs font-normal text-muted-foreground">
+                  <Checkbox
+                    id="timeout-checkbox"
+                    checked={simulateTimeout}
+                    onCheckedChange={(checked) => setSimulateTimeout(checked === true)}
+                  />
+                  <span>Simulate timeout</span>
+                </Label>
+              </div>
+
+              <Button
+                type="button"
+                onClick={() => void runProcess()}
+                disabled={isProcessing || !message.trim()}
+              >
+                {isProcessing ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                <span>{isProcessing ? "Processing..." : "Process Enquiry"}</span>
+              </Button>
+            </div>
+
+            {evaluation ? (
+              <OriginalMessagePanel
+                originalMessage={evaluation.original_message}
+                priorMessage={evaluation.prior_message}
+                highlightedEvidence={highlightedEvidence}
+                extractionStatus={evaluation.extraction_status}
+              />
+            ) : null}
+          </div>
+        </section>
+
+        {/* Right pane: Review, extracted fields & deterministic quote */}
+        <section className="flex flex-col justify-between gap-6 p-5 lg:col-span-7 lg:p-8">
+          {apiError ? (
+            <Alert variant="destructive" className="mb-5">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle className="text-xs font-semibold">Request Error</AlertTitle>
+              <AlertDescription className="text-xs">{apiError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {evaluation ? (
+            <div className="flex flex-1 flex-col gap-6">
+              <div className="space-y-3 border-b pb-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
+                  <span className="font-mono-tabular text-xs text-muted-foreground">
+                    {evaluation.elapsed_ms.toFixed(1)} ms · {evaluation.model_usage.provider} ·{" "}
+                    {evaluation.model_usage.total_tokens} tokens
+                  </span>
+                </div>
+
+                {evaluation.decision.issues.length > 0 ? (
+                  <ul className="space-y-2 pt-1">
+                    {evaluation.decision.issues.map((issue, idx) => (
+                      <li
+                        key={`${issue.code}-${idx}`}
+                        className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs ${
+                          issue.severity === "error"
+                            ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                            : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                        }`}
+                      >
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <div>
+                          <span className="font-medium">{issue.message}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {evaluation.decision.clarification_question ? (
+                  <div className="rounded-lg border bg-muted/40 p-3.5">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Suggested Clarification
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() =>
+                          void handleCopyQuestion(
+                            evaluation.decision.clarification_question ?? "",
+                          )
+                        }
+                      >
+                        {copiedQuestion ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{copiedQuestion ? "Copied" : "Copy"}</span>
+                      </Button>
+                    </div>
+                    <p className="text-sm text-foreground">
+                      {evaluation.decision.clarification_question}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="border-b pb-6">
+                <ExtractedFieldsForm
+                  fields={editableFields}
+                  evidence={evaluation.evidence}
+                  isRecalculating={isRecalculating}
+                  onChange={setEditableFields}
+                  onRecalculate={(nextFields) => void handleRecalculate(nextFields)}
+                  onHighlightEvidence={setHighlightedEvidence}
+                />
+              </div>
+
+              <QuotePanel
+                quote={evaluation.quote}
+                decision={evaluation.decision}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed p-10 text-center">
+              <div className="max-w-md space-y-3">
+                <h2 className="text-base font-semibold text-foreground">
+                  Ready to review an enquiry
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Enter a buyer message on the left or choose a sample scenario to extract
+                  specifications, validate quantities, and compute a catalog quote.
+                </p>
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    onClick={() => applyScenario("preset:complete")}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    <span>Run Example Enquiry</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <CatalogDrawer products={products} />
+        </section>
+      </main>
+      )}
+    </div>
+  );
+}
+
+export default App;

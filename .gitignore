@@ -1,0 +1,48 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyrefly/
+pyrefly_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node / Frontend
+node_modules/
+apps/web/dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+
+# Environment, secrets & local data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.local_storage/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.log
+celerybeat-schedule*
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

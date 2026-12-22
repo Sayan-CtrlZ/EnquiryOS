@@ -1,0 +1,1 @@
+"""EnquiryOS application package."""
