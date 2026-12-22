@@ -673,16 +673,23 @@ class MemoryService:
                 DocumentVersion.status == "ready",
             )
         ).all()
-        for doc, ver in active_versions:
-            chunks = session.scalars(
+        version_ids = [ver.id for _, ver in active_versions]
+        chunks_by_ver: dict[uuid.UUID, list[DocumentChunk]] = {}
+        if version_ids:
+            for ch in session.scalars(
                 select(DocumentChunk)
                 .where(
                     DocumentChunk.organisation_id == organisation_id,
-                    DocumentChunk.version_id == ver.id,
+                    DocumentChunk.version_id.in_(version_ids),
                 )
                 .order_by(DocumentChunk.chunk_index)
-                .limit(6)
-            ).all()
+            ).all():
+                bucket = chunks_by_ver.setdefault(ch.version_id, [])
+                if len(bucket) < 6:
+                    bucket.append(ch)
+
+        for doc, ver in active_versions:
+            chunks = chunks_by_ver.get(ver.id, [])
             if not chunks:
                 continue
             doc_combined = f"{doc.title} " + " ".join(c.content for c in chunks)
