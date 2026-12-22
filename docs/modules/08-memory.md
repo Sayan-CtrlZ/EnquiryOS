@@ -1,6 +1,6 @@
 # Module 08 — Keep Context Small and Recoverable
 
-*Status: Not Started | Prerequisite: Module 07 | Target Schedule: Week 6*
+*Status: Completed | Prerequisite: Module 07 | Target Schedule: Week 6*
 *Reference: `EnquiryOS_PRD.pdf`, Page 10.*
 
 ---
@@ -33,3 +33,13 @@ Ensure multi-day enquiries with dozens of messages and edits preserve exact late
 - Simulate a `50`-message conversation including a buyer quantity correction and an irrelevant uploaded document.
 - Crash/restart the Celery worker while the workflow is paused awaiting approval.
 - Verify: latest corrected quantity is retained, irrelevant document does not corrupt evidence, exactly **one** pending approval/action exists, zero duplicate sends occur, and token consumption is measurably lower than full-history prompting.
+
+---
+
+## Implemented Files & Behavior
+
+- **Schema & RLS Migration:** [db/models.py](../../db/models.py) & [0007_module08_memory.py](../../db/migrations/versions/0007_module08_memory.py) (`customer_preferences`, `conversation_summaries`, `messages.is_redacted` / `retention_expires_at`, extended `workflow_runs` & `checkpoints` recovery columns, and tenant RLS policies).
+- **Tiered Memory, Redis & 4k Prompt Budget:** [redis_store.py](../../apps/api/memory/redis_store.py), [budget.py](../../apps/api/memory/budget.py) (`700` instructions / `800` state / `1,000` messages / `1,500` evidence, refusing silent truncation of critical constraints), and [service.py](../../apps/api/memory/service.py) (rolling summaries with source message refs, superseded correction history, irrelevant-doc filtering, customer preference CRUD + cache purge, retention enforcement, and cross-order fact isolation).
+- **Coordinator Recovery, Loop Guard & Verifier Benchmark:** [graph.py](../../apps/api/workflow/graph.py), [tools.py](../../apps/api/workflow/tools.py) (`TOOL_LOOP_DETECTED`), [recovery.py](../../apps/api/workflow/recovery.py), [verifier_benchmark.py](../../apps/api/workflow/verifier_benchmark.py), [routes_memory.py](../../apps/api/routes_memory.py), and [tasks.py](../../workers/tasks.py).
+- **UI Workspace Controls:** `Context Memory & 4k Prompt Budget`, remembered buyer preferences editor/delete, and checkpoint resume controls in [TicketsWorkspace.tsx](../../apps/web/src/components/TicketsWorkspace.tsx), plus scoped client caching & Cookie notice ([workspaceCache.ts](../../apps/web/src/services/workspaceCache.ts), [CookieConsentBanner.tsx](../../apps/web/src/components/CookieConsentBanner.tsx)).
+- **Tests:** [test_module08_budget.py](../../tests/unit/test_module08_budget.py), [test_module08_memory.py](../../tests/integration/test_module08_memory.py), and [test_module08_acceptance.py](../../tests/e2e/test_module08_acceptance.py).

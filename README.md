@@ -2,7 +2,7 @@
 
 > An open-source, multimodal AI platform for business enquiry intake, knowledge-grounded responses, deterministic quotation drafting, and human-approved operations.
 
-*Current status: Modules 01–07 complete and verified (daily Overview/Inbox/Pipeline/Products & Quotes/Knowledge/Settings workspace, business-calendar follow-up reminders with auto-cancel, undo-merge, CSV catalog preview/import, multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp, PostgreSQL + `pgvector` hybrid RAG, tenant RBAC & RLS, LangGraph tool workflows & `fpdf2` quote PDFs, and snapshot-bound approvals/outbox). Next: Module 08 (Memory & context budgets).*
+*Current status: Modules 01–08 complete and verified (tiered Redis/TTL + PostgreSQL checkpoint recovery, 4,000-token prompt budget packing & rolling conversation summaries, verified customer preference management, daily Overview/Inbox/Pipeline/Products & Quotes/Knowledge/Settings workspace with business-calendar reminders, undo-merge, CSV catalog preview/import, multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp, PostgreSQL + `pgvector` hybrid RAG, tenant RBAC & RLS, LangGraph tool workflows & `fpdf2` quote PDFs, and snapshot-bound approvals/outbox). Next: Module 09 (Evaluation & ops observability).*
 
 ---
 
@@ -58,7 +58,7 @@ As implementation starts (Module 01 onward), application code will follow [Refer
 
 ---
 
-## Quickstart (Modules 01–07)
+## Quickstart (Modules 01–08)
 
 ```powershell
 # 1. Configure local environment (never commit .env)
