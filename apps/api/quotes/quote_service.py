@@ -43,6 +43,7 @@ from apps.api.enquiries.ticket_schemas import (
     SendQuoteRequest,
 )
 from apps.api.enquiries.ticket_service import _ticket_to_fields
+from apps.api.workflow.recovery import checkpoint_workflow_pause_or_action
 from apps.api.integrations.outbox import OutboxService
 from apps.api.knowledge.storage import PrivateObjectStore
 from apps.api.quotes.pdf_generator import render_quote_pdf
@@ -434,6 +435,19 @@ class QuoteService:
                 "pdf_ready": bool(new_quote.pdf_object_key),
             },
         )
+        checkpoint_workflow_pause_or_action(
+            session,
+            settings=self._settings,
+            organisation_id=org_id,
+            ticket_id=ticket.id,
+            ticket_revision=ticket.revision,
+            node_name="awaiting_approval",
+            checkpoint_phase="before_pause",
+            status="paused_approval",
+            pending_approval=True,
+            quote=new_quote,
+            idempotency_key=f"approval:{ticket.id}:q{new_quote.quote_revision}:t{ticket.revision}",
+        )
 
         session.commit()
         loaded = session.scalar(
@@ -681,6 +695,19 @@ class QuoteService:
                     "currency": quote.currency,
                     "snapshot_hash": snapshot_hash,
                 },
+            )
+            checkpoint_workflow_pause_or_action(
+                session,
+                settings=self._settings,
+                organisation_id=org_id,
+                ticket_id=ticket.id,
+                ticket_revision=ticket.revision,
+                node_name="before_outbox_send",
+                checkpoint_phase="before_external_action",
+                status="paused_before_send",
+                pending_approval=False,
+                quote=quote,
+                idempotency_key=f"quote-send:{quote.id}:v{quote.quote_revision}",
             )
         else:
             if not (req.reason and req.reason.strip()):
@@ -1080,6 +1107,20 @@ class QuoteService:
                 "outbox_id": str(outbox_row.id),
                 "snapshot_hash": quote.approval_snapshot_hash,
             },
+        )
+        checkpoint_workflow_pause_or_action(
+            session,
+            settings=self._settings,
+            organisation_id=org_id,
+            ticket_id=ticket.id,
+            ticket_revision=ticket.revision,
+            node_name="dispatched",
+            checkpoint_phase="external_action_queued",
+            status="completed",
+            pending_approval=False,
+            quote=quote,
+            outbox=outbox_row,
+            idempotency_key=outbox_row.idempotency_key,
         )
 
         session.commit()

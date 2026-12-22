@@ -56,6 +56,7 @@ from apps.api.integrations.channels.media import MediaAttachmentService
 from apps.api.integrations.llm.gateway import build_llm_adapter
 from apps.api.integrations.llm.schemas import ModelGatewayError
 from apps.api.integrations.outbox import OutboxService, outbox_to_summary
+from apps.api.memory.service import MemoryService
 from apps.api.quotes.calculator import calculate_draft_quote
 from apps.api.quotes.repository import load_catalog_from_db
 from apps.api.quotes.schemas import QuoteExclusions
@@ -568,7 +569,18 @@ class TicketService:
             )
         )
         adapter = build_llm_adapter(self._settings, provider_override=provider_override)
-        prior_ctx = _format_prior_context(ticket) if adapter.provider_name == "groq" else None
+        prior_ctx: str | None = None
+        if adapter.provider_name == "groq":
+            try:
+                bundle, _, _ = MemoryService(self._settings).compile_ticket_context(
+                    session,
+                    organisation_id=ticket.organisation_id,
+                    ticket_id=ticket.id,
+                    query_text=text,
+                )
+                prior_ctx = bundle.render_user_prompt()
+            except Exception:
+                prior_ctx = _format_prior_context(ticket)
 
         try:
             extraction = adapter.extract(
@@ -980,6 +992,25 @@ class TicketService:
                 matched_ticket.next_action = (
                     "Physical fabric sample attached; confirm fabric composition and GSM."
                 )
+            memory_svc = MemoryService(self._settings)
+            _, memory_snapshot, valid_evidence_ids = memory_svc.compile_ticket_context(
+                session,
+                organisation_id=org_id,
+                ticket_id=matched_ticket.id,
+                query_text=extraction_text,
+            )
+            missing_questions = (
+                [i.message for i in memory_snapshot.summary.confirmed_facts.get("issues", [])]
+                if isinstance(
+                    (memory_snapshot.summary.confirmed_facts if memory_snapshot.summary else {}).get(
+                        "issues"
+                    ),
+                    list,
+                )
+                else []
+            )
+            if not matched_ticket.quantities_by_size and not missing_questions:
+                missing_questions = ["Provide size-wise quantity breakdown."]
             wf_run = run_enquiry_workflow(
                 session,
                 settings=self._settings,
@@ -991,6 +1022,9 @@ class TicketService:
                 is_complete=wf_complete and not uncertain_audio_flags,
                 principal=principal,
                 correlation_id=correlation_id,
+                ticket_revision=matched_ticket.revision,
+                open_questions=missing_questions,
+                evidence_ids=valid_evidence_ids,
             )
             wf_run_id = wf_run.id
             wf_intent = wf_run.intent
@@ -1661,6 +1695,11 @@ class TicketService:
             ticket.next_action = req.next_action
 
         ticket.revision += 1
+        MemoryService(self._settings).compile_ticket_context(
+            session,
+            organisation_id=org_id,
+            ticket_id=ticket.id,
+        )
         session.commit()
         return self.get_ticket_detail(
             session,

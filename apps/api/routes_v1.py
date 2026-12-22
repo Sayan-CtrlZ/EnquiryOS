@@ -182,6 +182,7 @@ def download_quote_pdf(
 def list_workflows(
     principal: CurrentPrincipal,
     db: DbSession,
+    settings: RuntimeSettings,
     ticket_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> list[WorkflowRunDetail]:
     """List LangGraph coordinator runs, tool calls, and checkpoints."""
@@ -195,6 +196,7 @@ def list_workflows(
         db,
         organisation_id=principal.organisation_id,
         ticket_id=ticket_id,
+        settings=settings,
     )
     if principal.role == "sales_rep" and ticket_id is None:
         owned_ids = set(
@@ -214,6 +216,7 @@ def get_workflow_run(
     run_id: str,
     principal: CurrentPrincipal,
     db: DbSession,
+    settings: RuntimeSettings,
 ) -> WorkflowRunDetail:
     """Return full workflow run details including bounded tool calls and checkpoints."""
     run = db.scalar(
@@ -228,4 +231,4 @@ def get_workflow_run(
         ticket = db.get(Ticket, run.ticket_id)
         if ticket is None or ticket.owner_id != principal.user_id:
             raise ForbiddenError("Sales representatives cannot inspect unassigned workflows.")
-    return to_workflow_detail(db, run)
+    return to_workflow_detail(db, run, settings=settings)

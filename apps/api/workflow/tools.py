@@ -1,5 +1,6 @@
 """Server-validated deterministic commercial tools (check_stock, get_rate, calculate_quote)."""
 
+import json
 import time
 import uuid
 from datetime import UTC, datetime
@@ -410,13 +411,17 @@ class WorkflowToolExecutor:
         ticket_id: uuid.UUID,
         correlation_id: str | None,
         max_tool_calls: int = 6,
+        max_identical_calls: int = 2,
     ) -> None:
         self.organisation_id = organisation_id
         self.workflow_run_id = workflow_run_id
         self.ticket_id = ticket_id
         self.correlation_id = correlation_id
         self.max_tool_calls = max_tool_calls
+        self.max_identical_calls = max_identical_calls
         self.call_count = 0
+        self.error_count = 0
+        self._signature_counts: dict[str, int] = {}
 
     def _begin_call(
         self,
@@ -424,7 +429,11 @@ class WorkflowToolExecutor:
         tool_name: str,
         raw_args: dict[str, Any],
     ) -> tuple[float, dict[str, Any]]:
-        if self.call_count >= self.max_tool_calls:
+        redacted = redact_value(raw_args)
+        signature = f"{tool_name}:{json.dumps(redacted, sort_keys=True, default=str)}"
+        seen = self._signature_counts.get(signature, 0)
+        if seen >= self.max_identical_calls:
+            self.error_count += 1
             session.add(
                 ToolCall(
                     organisation_id=self.organisation_id,
@@ -432,7 +441,27 @@ class WorkflowToolExecutor:
                     ticket_id=self.ticket_id,
                     correlation_id=self.correlation_id,
                     tool_name=tool_name,
-                    redacted_args=redact_value(raw_args),
+                    redacted_args=redacted,
+                    outcome="denied",
+                    error_code="TOOL_LOOP_DETECTED",
+                    duration_ms=0,
+                )
+            )
+            raise ToolValidationError(
+                "TOOL_LOOP_DETECTED",
+                f"Repeated identical call to '{tool_name}' ({seen + 1}x); halted and routed to staff.",
+            )
+
+        if self.call_count >= self.max_tool_calls:
+            self.error_count += 1
+            session.add(
+                ToolCall(
+                    organisation_id=self.organisation_id,
+                    workflow_run_id=self.workflow_run_id,
+                    ticket_id=self.ticket_id,
+                    correlation_id=self.correlation_id,
+                    tool_name=tool_name,
+                    redacted_args=redacted,
                     outcome="denied",
                     error_code="TOOL_BUDGET_EXCEEDED",
                     duration_ms=0,
@@ -442,8 +471,9 @@ class WorkflowToolExecutor:
                 "TOOL_BUDGET_EXCEEDED",
                 f"Exceeded maximum tool call budget ({self.max_tool_calls}) for workflow run.",
             )
+        self._signature_counts[signature] = seen + 1
         self.call_count += 1
-        return time.monotonic(), redact_value(raw_args)
+        return time.monotonic(), redacted
 
     def _finish_call(
         self,
@@ -455,6 +485,8 @@ class WorkflowToolExecutor:
         outcome: str,
         error_code: str | None = None,
     ) -> None:
+        if outcome != "ok":
+            self.error_count += 1
         elapsed_ms = max(1, int((time.monotonic() - started_at) * 1000))
         session.add(
             ToolCall(

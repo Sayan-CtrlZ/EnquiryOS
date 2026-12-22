@@ -132,8 +132,11 @@ class CheckpointSummary(BaseModel):
     """Persisted workflow checkpoint entry."""
 
     id: uuid.UUID
+    ticket_id: uuid.UUID | None = None
     node_name: str
+    checkpoint_phase: str = "node_complete"
     step_index: int
+    idempotency_key: str | None = None
     state_json: dict[str, Any]
     created_at: datetime
 
@@ -143,6 +146,7 @@ class WorkflowRunDetail(BaseModel):
 
     id: str
     ticket_id: uuid.UUID
+    ticket_revision: int = 1
     message_id: uuid.UUID | None = None
     correlation_id: str | None = None
     intent: str
@@ -150,9 +154,18 @@ class WorkflowRunDetail(BaseModel):
     current_node: str
     tool_call_count: int
     max_tool_calls: int
+    error_count: int = 0
+    pending_approval: bool = False
+    quote_id: uuid.UUID | None = None
+    pending_outbox_id: uuid.UUID | None = None
+    resumed_from_checkpoint_id: uuid.UUID | None = None
     latency_ms: int
     manual_task_reason: str | None = None
+    open_questions: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    tool_results: dict[str, Any] = Field(default_factory=dict)
     state_snapshot: dict[str, Any] = Field(default_factory=dict)
+    redis_progress: dict[str, Any] | None = None
     tool_calls: list[ToolCallSummary] = []
     checkpoints: list[CheckpointSummary] = []
     created_at: datetime
