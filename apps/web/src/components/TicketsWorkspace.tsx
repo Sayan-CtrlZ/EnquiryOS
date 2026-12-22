@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   CopyCheck,
   FileDown,
@@ -14,6 +15,8 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
+  Undo2,
+  UserCheck,
   Workflow,
   XCircle,
 } from "lucide-react";
@@ -55,9 +58,12 @@ import {
   markOutboxManualSent,
   patchTicket,
   reconcileOutbox,
+  scheduleTicketReminder,
   sendEmailInbound,
   sendPersistedQuote,
   sendWebChatMessage,
+  unmergeTicket,
+  updateReminderStatus,
   uploadAttachment,
 } from "../services/api";
 import type {
@@ -76,6 +82,7 @@ interface TicketsWorkspaceProps {
   provider: ModelProvider;
   session: AuthSessionResponse;
   onAuthInvalid: () => void;
+  initialTicketId?: string | null;
 }
 
 const STAGE_LABEL: Record<string, string> = {
@@ -99,10 +106,18 @@ export function TicketsWorkspace({
   provider,
   session,
   onAuthInvalid,
+  initialTicketId = null,
 }: TicketsWorkspaceProps) {
   const [tickets, setTickets] = useState<TicketListItem[]>([]);
   const [stageFilter, setStageFilter] = useState<string>("all");
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialTicketId);
+  const queueBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (initialTicketId) {
+      setSelectedTicketId(initialTicketId);
+    }
+  }, [initialTicketId]);
   const [detail, setDetail] = useState<TicketDetailResponse | null>(null);
   const [editableFields, setEditableFields] = useState<ExtractedEnquiryFields | null>(null);
 
@@ -556,6 +571,65 @@ export function TicketsWorkspace({
     }
   }
 
+  async function handleScheduleReminder() {
+    if (!detail) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      const rem = await scheduleTicketReminder(detail.id);
+      setStatusNotice(
+        `Follow-up reminder scheduled for ${new Date(rem.due_at).toLocaleString()} (manual review draft only).`,
+      );
+      await loadDetail(detail.id);
+    } catch (err) {
+      handleError(err, "Failed to schedule reminder.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleReminderAction(
+    reminderId: string,
+    status: "paused" | "scheduled" | "cancelled",
+  ) {
+    if (!detail) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      await updateReminderStatus(reminderId, status);
+      setStatusNotice(`Reminder marked ${status}.`);
+      await loadDetail(detail.id);
+    } catch (err) {
+      handleError(err, "Failed to update reminder.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleUndoMerge(sourceTicketId: string) {
+    if (!detail) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      const restored = await unmergeTicket(
+        detail.id,
+        sourceTicketId,
+        "Mistaken merge undone by authorized staff",
+      );
+      setStatusNotice(
+        `Unmerged ticket ${sourceTicketId.slice(0, 8)} cleanly and restored its messages.`,
+      );
+      setSelectedTicketId(restored.id);
+      setDetail(restored);
+      setEditableFields(restored.fields);
+      await loadQueue();
+    } catch (err) {
+      handleError(err, "Failed to undo merge.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
   if (!databaseReady) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
@@ -832,17 +906,35 @@ export function TicketsWorkspace({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2" role="listbox" aria-label="Ticket queue">
             {tickets.length === 0 ? (
               <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
                 No tickets persisted yet. Deliver a buyer message above to create one.
               </p>
             ) : (
-              tickets.map((t) => (
+              tickets.map((t, idx) => (
                 <button
                   key={t.id}
+                  ref={(el) => {
+                    queueBtnRefs.current[idx] = el;
+                  }}
                   type="button"
+                  role="option"
+                  aria-selected={selectedTicketId === t.id}
                   onClick={() => setSelectedTicketId(t.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      const next = Math.min(tickets.length - 1, idx + 1);
+                      setSelectedTicketId(tickets[next].id);
+                      queueBtnRefs.current[next]?.focus();
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      const prev = Math.max(0, idx - 1);
+                      setSelectedTicketId(tickets[prev].id);
+                      queueBtnRefs.current[prev]?.focus();
+                    }
+                  }}
                   className={`w-full rounded-xl border p-3.5 text-left transition ${
                     selectedTicketId === t.id
                       ? "border-foreground bg-muted/50"
@@ -989,15 +1081,27 @@ export function TicketsWorkspace({
                   )
                 ) : null}
                 {detail.stage !== "closed" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => void handleCloseTicket()}
-                  >
-                    Close
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => void handleScheduleReminder()}
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      <span>Schedule Reminder</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => void handleCloseTicket()}
+                    >
+                      Close
+                    </Button>
+                  </>
                 ) : null}
               </div>
             </div>
@@ -1057,6 +1161,137 @@ export function TicketsWorkspace({
                     </AlertDescription>
                   </Alert>
                 ))}
+              </div>
+            ) : null}
+
+            {/* Customer Contacts, Previous Enquiries & Undo Merge */}
+            <div className="grid grid-cols-1 gap-4 rounded-xl border bg-muted/15 p-4 text-xs sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <h3 className="flex items-center gap-1.5 font-semibold tracking-wide text-muted-foreground uppercase">
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Linked Buyer Profile</span>
+                </h3>
+                <p className="font-medium text-foreground">{detail.customer_name || "Buyer"}</p>
+                {detail.customer_email ? (
+                  <p className="font-mono-tabular text-muted-foreground">{detail.customer_email}</p>
+                ) : null}
+                {detail.customer_phone ? (
+                  <p className="font-mono-tabular text-muted-foreground">{detail.customer_phone}</p>
+                ) : null}
+                {detail.merged_sources && detail.merged_sources.length > 0 ? (
+                  <div className="space-y-1 pt-1">
+                    {detail.merged_sources.map((ms) => (
+                      <div
+                        key={ms.source_ticket_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5"
+                      >
+                        <span className="font-mono-tabular text-[11px]">
+                          Merged from {ms.source_ticket_id.slice(0, 8)} ({ms.message_count} msg)
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() => void handleUndoMerge(ms.source_ticket_id)}
+                        >
+                          <Undo2 className="h-3 w-3" />
+                          <span>Undo Merge</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="font-semibold tracking-wide text-muted-foreground uppercase">
+                  Previous Customer Enquiries ({detail.previous_enquiries?.length ?? 0})
+                </h3>
+                {detail.previous_enquiries && detail.previous_enquiries.length > 0 ? (
+                  <div className="space-y-1">
+                    {detail.previous_enquiries.slice(0, 4).map((pe) => (
+                      <button
+                        key={pe.id}
+                        type="button"
+                        onClick={() => setSelectedTicketId(pe.id)}
+                        className="flex w-full items-center justify-between rounded border bg-background px-2.5 py-1 text-left hover:bg-muted/40"
+                      >
+                        <span className="truncate font-medium text-foreground">
+                          {pe.product || pe.id.slice(0, 8)}
+                          {pe.requested_total_units ? ` · ${pe.requested_total_units} pcs` : ""}
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {pe.stage}
+                        </Badge>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No earlier enquiries for this buyer contact.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Follow-Up Reminders (Staff Review Only — Auto-Send Disabled) */}
+            {detail.reminders && detail.reminders.length > 0 ? (
+              <div className="space-y-2 border-t pt-5">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <BellRing className="h-3.5 w-3.5" />
+                  <span>Follow-Up Reminders ({detail.reminders.length})</span>
+                </h3>
+                <div className="space-y-2">
+                  {detail.reminders.map((rem) => (
+                    <div key={rem.id} className="space-y-2 rounded-xl border p-3.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono-tabular font-medium text-foreground">
+                          Due: {new Date(rem.due_at).toLocaleString()} ({rem.business_days_delay} business day(s))
+                        </span>
+                        <Badge
+                          variant={rem.status === "cancelled" ? "secondary" : "outline"}
+                          className="text-[11px]"
+                        >
+                          {rem.status}
+                        </Badge>
+                      </div>
+                      <p className="rounded bg-muted/40 p-2 text-foreground">
+                        Suggested reply: {rem.suggested_reply}
+                      </p>
+                      {rem.cancel_reason ? (
+                        <p className="text-muted-foreground">
+                          Cancel reason: {rem.cancel_reason}
+                        </p>
+                      ) : null}
+                      {rem.status === "scheduled" || rem.status === "paused" ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleReminderAction(
+                                rem.id,
+                                rem.status === "paused" ? "scheduled" : "paused",
+                              )
+                            }
+                          >
+                            {rem.status === "paused" ? "Resume Reminder" : "Pause Reminder"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={() => void handleReminderAction(rem.id, "cancelled")}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : null}
 
@@ -1219,7 +1454,7 @@ export function TicketsWorkspace({
                 <History className="h-3.5 w-3.5" />
                 <span>Field History ({detail.field_history.length})</span>
               </h3>
-              <div className="overflow-hidden rounded-xl border">
+              <div className="overflow-x-auto rounded-xl border">
                 <Table className="text-xs">
                   <TableHeader className="bg-muted/40">
                     <TableRow>

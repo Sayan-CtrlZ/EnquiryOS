@@ -44,22 +44,16 @@ def upgrade() -> None:
         ),
     )
 
-    op.add_column(
-        "tickets",
-        sa.Column("merged_into_ticket_id", sa.Uuid(), nullable=True),
-    )
-    op.add_column(
-        "tickets",
-        sa.Column("merged_snapshot_json", sa.JSON(), nullable=True),
-    )
-    op.create_foreign_key(
-        op.f("fk_tickets_merged_into_ticket_id_tickets"),
-        "tickets",
-        "tickets",
-        ["merged_into_ticket_id"],
-        ["id"],
-        ondelete="SET NULL",
-    )
+    with op.batch_alter_table("tickets") as batch_op:
+        batch_op.add_column(sa.Column("merged_into_ticket_id", sa.Uuid(), nullable=True))
+        batch_op.add_column(sa.Column("merged_snapshot_json", sa.JSON(), nullable=True))
+        batch_op.create_foreign_key(
+            op.f("fk_tickets_merged_into_ticket_id_tickets"),
+            "tickets",
+            ["merged_into_ticket_id"],
+            ["id"],
+            ondelete="SET NULL",
+        )
 
     op.create_table(
         "reminders",
@@ -135,15 +129,16 @@ def downgrade() -> None:
     op.drop_index("ix_reminders_org_status_due", table_name="reminders")
     op.drop_table("reminders")
 
-    op.drop_constraint(
-        op.f("fk_tickets_merged_into_ticket_id_tickets"),
-        "tickets",
-        type_="foreignkey",
-    )
-    op.drop_column("tickets", "merged_snapshot_json")
-    op.drop_column("tickets", "merged_into_ticket_id")
+    with op.batch_alter_table("tickets") as batch_op:
+        batch_op.drop_constraint(
+            op.f("fk_tickets_merged_into_ticket_id_tickets"),
+            type_="foreignkey",
+        )
+        batch_op.drop_column("merged_snapshot_json")
+        batch_op.drop_column("merged_into_ticket_id")
 
-    op.drop_column("organisations", "auto_send_reminders")
-    op.drop_column("organisations", "working_days_json")
-    op.drop_column("organisations", "reminder_delay_business_days")
-    op.drop_column("organisations", "required_fields_json")
+    with op.batch_alter_table("organisations") as batch_op:
+        batch_op.drop_column("auto_send_reminders")
+        batch_op.drop_column("working_days_json")
+        batch_op.drop_column("reminder_delay_business_days")
+        batch_op.drop_column("required_fields_json")

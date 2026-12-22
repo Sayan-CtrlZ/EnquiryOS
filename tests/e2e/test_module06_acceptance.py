@@ -59,7 +59,7 @@ def test_module06_acceptance_voice_image_plus_forwarded_email_merge_and_stt_fail
         hdr = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
         health = client.get("/health").json()
-        assert health["module"] == "06"
+        assert int(health["module"]) >= 6
 
         # Part A: Voice note + reference image
         audio_bytes = _wav_bytes()

@@ -25,6 +25,7 @@ import {
   ApiRequestError,
   fetchChunkExcerpt,
   fetchDocuments,
+  fetchIngestionJobs,
   searchKnowledge,
   uploadDocument,
 } from "../services/api";
@@ -35,6 +36,7 @@ import type {
   ChunkStrategy,
   DocumentSummary,
   DocumentType,
+  IngestionJobSummary,
   ModelProvider,
   SearchCitation,
   SearchResponse,
@@ -64,6 +66,7 @@ export function KnowledgeWorkspace({
   onAuthInvalid,
 }: KnowledgeWorkspaceProps) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [jobs, setJobs] = useState<IngestionJobSummary[]>([]);
   const [title, setTitle] = useState<string>("International Shipping Policy");
   const [docType, setDocType] = useState<DocumentType>("policy");
   const [accessScope, setAccessScope] = useState<AccessScope>("all_staff");
@@ -84,8 +87,12 @@ export function KnowledgeWorkspace({
   const loadDocs = useCallback(async () => {
     if (!databaseReady) return;
     try {
-      const list = await fetchDocuments();
+      const [list, jobList] = await Promise.all([
+        fetchDocuments(),
+        fetchIngestionJobs(),
+      ]);
       setDocuments(list);
+      setJobs(jobList);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
         onAuthInvalid();
@@ -368,6 +375,34 @@ export function KnowledgeWorkspace({
               })
             )}
           </div>
+        </div>
+
+        <div className="space-y-2 border-t pt-5">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Ingestion Jobs & Failures ({jobs.length})
+          </h3>
+          {jobs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No indexing jobs recorded yet.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {jobs.slice(0, 6).map((jb) => (
+                <div key={jb.id} className="rounded-lg border p-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-tabular text-[11px]">{jb.id}</span>
+                    <Badge
+                      variant={jb.status === "failed" ? "destructive" : "outline"}
+                      className="text-[10px]"
+                    >
+                      {jb.status} · {jb.progress_pct}%
+                    </Badge>
+                  </div>
+                  {jb.error_summary ? (
+                    <p className="mt-1 text-rose-600 dark:text-rose-400">{jb.error_summary}</p>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

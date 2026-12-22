@@ -33,6 +33,9 @@ import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { KnowledgeWorkspace } from "./components/KnowledgeWorkspace";
 import { OriginalMessagePanel } from "./components/OriginalMessagePanel";
+import { OverviewWorkspace } from "./components/OverviewWorkspace";
+import { PipelineWorkspace } from "./components/PipelineWorkspace";
+import { ProductsQuotesWorkspace } from "./components/ProductsQuotesWorkspace";
 import { QuotePanel } from "./components/QuotePanel";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketsWorkspace } from "./components/TicketsWorkspace";
@@ -67,8 +70,15 @@ export function App() {
     document.documentElement.classList.contains("dark"),
   );
   const [activeView, setActiveView] = useState<
-    "prototype" | "tickets" | "knowledge" | "governance"
-  >("tickets");
+    | "overview"
+    | "tickets"
+    | "pipeline"
+    | "products"
+    | "knowledge"
+    | "governance"
+    | "prototype"
+  >("overview");
+  const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
   const [loginEmail, setLoginEmail] = useState<string>("lead@enquiryos.local");
@@ -361,12 +371,17 @@ export function App() {
         : evaluation.decision.status
     : null;
 
+  function openTicketInInbox(ticketId: string) {
+    setFocusedTicketId(ticketId);
+    setActiveView("tickets");
+  }
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
       <header className="sticky top-0 z-20 w-full border-b bg-background/95 backdrop-blur-xs">
-        <div className="flex h-14 w-full items-center justify-between gap-4 px-5 lg:px-8">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3">
+        <div className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
                 EO
               </div>
@@ -375,54 +390,35 @@ export function App() {
               </span>
             </div>
 
-            <div className="flex items-center rounded-xl border bg-muted/40 p-1">
-              <button
-                type="button"
-                onClick={() => setActiveView("tickets")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  activeView === "tickets"
-                    ? "bg-background text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Tickets
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveView("knowledge")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  activeView === "knowledge"
-                    ? "bg-background text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Knowledge
-              </button>
-              {canOpenGovernance ? (
+            <nav
+              aria-label="Primary workspace navigation"
+              className="flex max-w-full items-center overflow-x-auto rounded-xl border bg-muted/40 p-1"
+            >
+              {(
+                [
+                  { id: "overview" as const, label: "Overview" },
+                  { id: "tickets" as const, label: "Inbox" },
+                  { id: "pipeline" as const, label: "Pipeline" },
+                  { id: "products" as const, label: "Products & Quotes" },
+                  { id: "knowledge" as const, label: "Knowledge" },
+                  ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
+                  { id: "prototype" as const, label: "Quick Prototype" },
+                ]
+              ).map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() => setActiveView("governance")}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                    activeView === "governance"
+                  onClick={() => setActiveView(tab.id)}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+                    activeView === tab.id
                       ? "bg-background text-foreground shadow-2xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Admin & Audit
+                  {tab.label}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setActiveView("prototype")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  activeView === "prototype"
-                    ? "bg-background text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Quick Prototype
-              </button>
-            </div>
+              ))}
+            </nav>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -501,7 +497,7 @@ export function App() {
         </div>
       </header>
 
-      {activeView === "tickets" || activeView === "knowledge" || activeView === "governance" ? (
+      {activeView !== "prototype" ? (
         !session ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <form
@@ -565,6 +561,26 @@ export function App() {
               </p>
             </form>
           </div>
+        ) : activeView === "overview" ? (
+          <OverviewWorkspace
+            databaseReady={Boolean(health?.database_ready)}
+            session={session}
+            onAuthInvalid={() => setSession(null)}
+            onOpenTicket={openTicketInInbox}
+          />
+        ) : activeView === "pipeline" ? (
+          <PipelineWorkspace
+            databaseReady={Boolean(health?.database_ready)}
+            session={session}
+            onAuthInvalid={() => setSession(null)}
+            onOpenTicket={openTicketInInbox}
+          />
+        ) : activeView === "products" ? (
+          <ProductsQuotesWorkspace
+            databaseReady={Boolean(health?.database_ready)}
+            session={session}
+            onAuthInvalid={() => setSession(null)}
+          />
         ) : activeView === "knowledge" ? (
           <KnowledgeWorkspace
             databaseReady={Boolean(health?.database_ready)}
@@ -577,7 +593,7 @@ export function App() {
             session={session}
             onAuthInvalid={() => {
               setSession(null);
-              setActiveView("tickets");
+              setActiveView("overview");
             }}
           />
         ) : (
@@ -586,6 +602,7 @@ export function App() {
             provider={provider}
             session={session}
             onAuthInvalid={() => setSession(null)}
+            initialTicketId={focusedTicketId}
           />
         )
       ) : (

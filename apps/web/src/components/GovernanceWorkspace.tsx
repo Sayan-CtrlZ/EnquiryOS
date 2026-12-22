@@ -26,6 +26,7 @@ import {
   createAdminUser,
   fetchAdminUsers,
   fetchAuditEvents,
+  fetchChannelsStatus,
   fetchPolicies,
   fetchTenantRates,
   updateAdminUser,
@@ -35,10 +36,32 @@ import type {
   AdminStaffMember,
   AuditEventRecord,
   AuthSessionResponse,
+  ChannelsStatusResponse,
   OrganisationPolicyResponse,
   StaffRole,
   TenantRateRecord,
 } from "../types/enquiry";
+
+const ALL_CONFIGURABLE_FIELDS: Array<{ key: string; label: string }> = [
+  { key: "product", label: "Product" },
+  { key: "colour", label: "Colour" },
+  { key: "material", label: "Material" },
+  { key: "gsm", label: "GSM" },
+  { key: "quantities_by_size", label: "Size split" },
+  { key: "printing_choice", label: "Printing" },
+  { key: "destination", label: "Destination" },
+  { key: "deadline_date", label: "Deadline" },
+];
+
+const WEEKDAY_LABELS: Array<{ day: number; label: string }> = [
+  { day: 0, label: "Mon" },
+  { day: 1, label: "Tue" },
+  { day: 2, label: "Wed" },
+  { day: 3, label: "Thu" },
+  { day: 4, label: "Fri" },
+  { day: 5, label: "Sat" },
+  { day: 6, label: "Sun" },
+];
 
 interface GovernanceWorkspaceProps {
   session: AuthSessionResponse;
@@ -54,6 +77,7 @@ export function GovernanceWorkspace({
 
   const [staff, setStaff] = useState<AdminStaffMember[]>([]);
   const [policies, setPolicies] = useState<OrganisationPolicyResponse | null>(null);
+  const [channelsStatus, setChannelsStatus] = useState<ChannelsStatusResponse | null>(null);
   const [rates, setRates] = useState<TenantRateRecord[]>([]);
   const [events, setEvents] = useState<AuditEventRecord[]>([]);
 
@@ -62,6 +86,9 @@ export function GovernanceWorkspace({
   const [newPassword, setNewPassword] = useState<string>("");
   const [newRole, setNewRole] = useState<StaffRole>("sales_rep");
   const [retentionDays, setRetentionDays] = useState<string>("365");
+  const [reminderDays, setReminderDays] = useState<string>("2");
+  const [requiredFields, setRequiredFields] = useState<string[]>([]);
+  const [workingDays, setWorkingDays] = useState<number[]>([0, 1, 2, 3, 4]);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
@@ -70,22 +97,28 @@ export function GovernanceWorkspace({
     setErrorMsg(null);
     try {
       const ratePromise = fetchTenantRates();
+      const channelsPromise = fetchChannelsStatus().catch(() => null);
       const auditPromise = canReadAudit ? fetchAuditEvents() : Promise.resolve([]);
       const adminUsersPromise = isAdmin ? fetchAdminUsers() : Promise.resolve([]);
       const policiesPromise = isAdmin ? fetchPolicies() : Promise.resolve(null);
 
-      const [ratesData, auditData, staffData, policyData] = await Promise.all([
+      const [ratesData, chanData, auditData, staffData, policyData] = await Promise.all([
         ratePromise,
+        channelsPromise,
         auditPromise,
         adminUsersPromise,
         policiesPromise,
       ]);
       setRates(ratesData);
+      setChannelsStatus(chanData);
       setEvents(auditData);
       setStaff(staffData);
       setPolicies(policyData);
       if (policyData) {
         setRetentionDays(String(policyData.retention_days));
+        setReminderDays(String(policyData.reminder_delay_business_days));
+        setRequiredFields(policyData.required_fields);
+        setWorkingDays(policyData.working_days);
       }
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 401) {
@@ -149,14 +182,24 @@ export function GovernanceWorkspace({
 
   async function handleSavePolicies() {
     const parsedDays = Number.parseInt(retentionDays, 10);
+    const parsedReminder = Number.parseInt(reminderDays, 10);
     if (Number.isNaN(parsedDays) || parsedDays < 7) {
       setErrorMsg("Retention days must be at least 7.");
+      return;
+    }
+    if (Number.isNaN(parsedReminder) || parsedReminder < 1 || parsedReminder > 30) {
+      setErrorMsg("Reminder interval must be between 1 and 30 business days.");
       return;
     }
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      const updated = await updatePolicies({ retention_days: parsedDays });
+      const updated = await updatePolicies({
+        retention_days: parsedDays,
+        reminder_delay_business_days: parsedReminder,
+        required_fields: requiredFields,
+        working_days: workingDays,
+      });
       setPolicies(updated);
       await loadData();
     } catch (err) {
@@ -287,12 +330,52 @@ export function GovernanceWorkspace({
             </form>
 
             {policies ? (
-              <div className="space-y-3 border-t pt-5">
+              <div className="space-y-4 border-t pt-5">
                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  Retention Policy
+                  Required Quote Fields & Follow-Up Calendar
                 </h3>
-                <div className="flex items-end gap-3">
-                  <div className="flex-1 space-y-1.5">
+                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  {ALL_CONFIGURABLE_FIELDS.map((f) => {
+                    const checked = requiredFields.includes(f.key);
+                    return (
+                      <label key={f.key} className="flex items-center gap-1.5 text-muted-foreground">
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(v) => {
+                            if (v === true) {
+                              setRequiredFields((prev) => Array.from(new Set([...prev, f.key])));
+                            } else {
+                              setRequiredFields((prev) => prev.filter((x) => x !== f.key));
+                            }
+                          }}
+                        />
+                        <span>{f.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  {WEEKDAY_LABELS.map((w) => {
+                    const checked = workingDays.includes(w.day);
+                    return (
+                      <label key={w.day} className="flex items-center gap-1 text-muted-foreground">
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(v) => {
+                            if (v === true) {
+                              setWorkingDays((prev) => Array.from(new Set([...prev, w.day])));
+                            } else {
+                              setWorkingDays((prev) => prev.filter((x) => x !== w.day));
+                            }
+                          }}
+                        />
+                        <span>{w.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1.5">
                     <Label htmlFor="retention-days" className="text-xs text-muted-foreground">
                       Retention Days
                     </Label>
@@ -304,9 +387,53 @@ export function GovernanceWorkspace({
                       className="font-mono-tabular"
                     />
                   </div>
-                  <Button type="button" size="sm" variant="outline" disabled={isBusy} onClick={() => void handleSavePolicies()}>
-                    Save Policy
-                  </Button>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reminder-days" className="text-xs text-muted-foreground">
+                      Reminder Business Days
+                    </Label>
+                    <Input
+                      id="reminder-days"
+                      type="number"
+                      value={reminderDays}
+                      onChange={(e) => setReminderDays(e.target.value)}
+                      className="font-mono-tabular"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      className="w-full"
+                      onClick={() => void handleSavePolicies()}
+                    >
+                      Save Policies
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Timezone: {policies.default_timezone} · Auto-send reminders: disabled in pilot ({String(policies.auto_send_reminders)})
+                </p>
+              </div>
+            ) : null}
+
+            {channelsStatus ? (
+              <div className="space-y-2 border-t pt-5">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Connector Health (Manual Queue: {channelsStatus.manual_queue_count})
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {Object.entries(channelsStatus.channels).map(([name, info]) => (
+                    <div key={name} className="rounded-lg border p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono-tabular font-medium">{name}</span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {String(info.mode || info.backend || "ready")}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : null}
@@ -364,7 +491,7 @@ export function GovernanceWorkspace({
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-xl border">
+        <div className="overflow-x-auto rounded-xl border">
           <Table className="text-xs">
             <TableHeader className="bg-muted/40">
               <TableRow>
