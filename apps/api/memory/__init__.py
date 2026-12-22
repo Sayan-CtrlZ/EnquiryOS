@@ -1,1 +1,1 @@
-"""Tiered memory, Redis ephemeral cache, 4,000-token prompt budgeting, and conversation retention."""
+"""Tiered memory, Redis cache, 4,000-token budgeting, and conversation retention."""

@@ -151,7 +151,10 @@ def pack_prompt_budget(
     if estimate_tokens(summary_clean) > MESSAGES_LIMIT // 2:
         # Compact summary tail to leave at least half the message window for recent turns
         summary_lines = summary_clean.splitlines()
-        while len(summary_lines) > 1 and estimate_tokens("\n".join(summary_lines)) > MESSAGES_LIMIT // 2:
+        while (
+            len(summary_lines) > 1
+            and estimate_tokens("\n".join(summary_lines)) > MESSAGES_LIMIT // 2
+        ):
             summary_lines.pop(0)
         summary_clean = "\n".join(summary_lines)
         truncated_sections.append("older_summary_lines")
@@ -179,7 +182,8 @@ def pack_prompt_budget(
         msg_parts.append(summary_clean)
     if omitted_turns > 0:
         msg_parts.append(
-            f"[{omitted_turns} earlier turn(s) omitted verbatim above; covered in summary & confirmed facts]"
+            f"[{omitted_turns} earlier turn(s) omitted verbatim above; "
+            "covered in summary & confirmed facts]"
         )
     msg_parts.extend(chosen_recent)
     messages_text = "\n".join(msg_parts)

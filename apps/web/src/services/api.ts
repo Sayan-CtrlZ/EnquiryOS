@@ -10,6 +10,7 @@ import type {
   ChunkStrategy,
   CsvImportCommitResponse,
   CsvImportPreviewResponse,
+  CustomerPreferenceRecord,
   DocumentSummary,
   DocumentType,
   DocumentUploadResponse,
@@ -33,9 +34,11 @@ import type {
   TenantRateRecord,
   TicketDetailResponse,
   TicketListItem,
+  TicketMemorySnapshot,
   TicketPatchPayload,
   WebChatMessageResponse,
   WebChatSessionResponse,
+  WorkflowRunDetail,
 } from "../types/enquiry";
 import { bumpMutationEpoch, clearTenantCache } from "./workspaceCache";
 
@@ -630,4 +633,33 @@ export function commitCatalogCsv(csvContent: string): Promise<CsvImportCommitRes
 
 export function fetchIngestionJobs(): Promise<IngestionJobSummary[]> {
   return requestJson<IngestionJobSummary[]>("/v1/jobs");
+}
+
+export function fetchTicketMemory(ticketId: string): Promise<TicketMemorySnapshot> {
+  return requestJson<TicketMemorySnapshot>(`/v1/tickets/${ticketId}/memory`);
+}
+
+export function upsertCustomerPreference(
+  customerId: string,
+  payload: { pref_key: string; pref_value: string; confirmation_status?: "confirmed" | "pending" },
+): Promise<CustomerPreferenceRecord> {
+  return requestJson<CustomerPreferenceRecord>(`/v1/customers/${customerId}/preferences`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCustomerPreference(
+  customerId: string,
+  prefId: string,
+): Promise<void> {
+  return requestJson<void>(`/v1/customers/${customerId}/preferences/${prefId}`, {
+    method: "DELETE",
+  });
+}
+
+export function resumeWorkflowRun(runId: string): Promise<WorkflowRunDetail> {
+  return requestJson<WorkflowRunDetail>(`/v1/workflows/${runId}/resume`, {
+    method: "POST",
+  });
 }

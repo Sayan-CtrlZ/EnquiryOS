@@ -993,24 +993,18 @@ class TicketService:
                     "Physical fabric sample attached; confirm fabric composition and GSM."
                 )
             memory_svc = MemoryService(self._settings)
-            _, memory_snapshot, valid_evidence_ids = memory_svc.compile_ticket_context(
+            _, _, valid_evidence_ids = memory_svc.compile_ticket_context(
                 session,
                 organisation_id=org_id,
                 ticket_id=matched_ticket.id,
                 query_text=extraction_text,
             )
-            missing_questions = (
-                [i.message for i in memory_snapshot.summary.confirmed_facts.get("issues", [])]
-                if isinstance(
-                    (memory_snapshot.summary.confirmed_facts if memory_snapshot.summary else {}).get(
-                        "issues"
-                    ),
-                    list,
-                )
-                else []
+            readiness_issues, _, _ = self._evaluate_ticket_readiness(
+                session,
+                matched_ticket,
+                raw_text=extraction_text,
             )
-            if not matched_ticket.quantities_by_size and not missing_questions:
-                missing_questions = ["Provide size-wise quantity breakdown."]
+            missing_questions = [i.message for i in readiness_issues]
             wf_run = run_enquiry_workflow(
                 session,
                 settings=self._settings,

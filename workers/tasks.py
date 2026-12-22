@@ -2,9 +2,6 @@
 
 import uuid
 
-from celery import Celery
-from db.session import create_db_engine, create_session_factory
-
 from apps.api.config import get_settings
 from apps.api.integrations.outbox import OutboxService
 from apps.api.knowledge.storage import PrivateObjectStore
@@ -13,6 +10,8 @@ from apps.api.workflow.recovery import (
     recover_paused_workflows,
     resume_workflow_from_checkpoint,
 )
+from celery import Celery
+from db.session import create_db_engine, create_session_factory
 
 _settings = get_settings()
 

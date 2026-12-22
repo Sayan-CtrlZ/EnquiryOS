@@ -5,6 +5,7 @@ import {
   BellRing,
   CheckCircle2,
   CopyCheck,
+  Database,
   FileDown,
   GitBranch,
   History,
@@ -13,8 +14,10 @@ import {
   Play,
   Radio,
   RefreshCw,
+  RotateCcw,
   Send,
   ShieldAlert,
+  Trash2,
   Undo2,
   UserCheck,
   Workflow,
@@ -48,16 +51,19 @@ import {
   confirmFabricSample,
   createPersistedQuote,
   createWebChatSession,
+  deleteCustomerPreference,
   dispatchOutbox,
   fetchAttachmentBlobUrl,
   fetchQuotePdfBlobUrl,
   fetchTicketDetail,
+  fetchTicketMemory,
   fetchTickets,
   fetchWebChatStreamEvents,
   ingestMessage,
   markOutboxManualSent,
   patchTicket,
   reconcileOutbox,
+  resumeWorkflowRun,
   scheduleTicketReminder,
   sendEmailInbound,
   sendPersistedQuote,
@@ -65,6 +71,7 @@ import {
   unmergeTicket,
   updateReminderStatus,
   uploadAttachment,
+  upsertCustomerPreference,
 } from "../services/api";
 import { TicketDetailSkeleton, TicketQueueSkeleton } from "./WorkspaceSkeletons";
 import {
@@ -84,6 +91,7 @@ import type {
   SseFrameItem,
   TicketDetailResponse,
   TicketListItem,
+  TicketMemorySnapshot,
   WebChatSessionResponse,
 } from "../types/enquiry";
 
@@ -169,6 +177,11 @@ export function TicketsWorkspace({
         allowBrowser: "none",
       })
     : null;
+  const initialMemoryCache = initialDetailId
+    ? getCachedEntry<TicketMemorySnapshot>(scope, `tickets:memory:${initialDetailId}`, {
+        allowBrowser: "none",
+      })
+    : null;
 
   const [tickets, setTickets] = useState<TicketListItem[]>(
     () => initialQueueCache?.data ?? [],
@@ -176,6 +189,11 @@ export function TicketsWorkspace({
   const [detail, setDetail] = useState<TicketDetailResponse | null>(
     () => initialDetailCache?.data ?? null,
   );
+  const [memory, setMemory] = useState<TicketMemorySnapshot | null>(
+    () => initialMemoryCache?.data ?? null,
+  );
+  const [prefKeyInput, setPrefKeyInput] = useState<string>("packaging");
+  const [prefValueInput, setPrefValueInput] = useState<string>("");
   const [editableFields, setEditableFields] = useState<ExtractedEnquiryFields | null>(
     () => initialDetailCache?.data.fields ?? null,
   );
@@ -278,7 +296,11 @@ export function TicketsWorkspace({
     async (ticketId: string, force = false) => {
       const seq = ++detailSeqRef.current;
       const detailKey = `tickets:detail:${ticketId}`;
+      const memKey = `tickets:memory:${ticketId}`;
       const plan = getFetchPlan<TicketDetailResponse>(scope, detailKey, force, {
+        allowBrowser: "none",
+      });
+      const memPlan = getFetchPlan<TicketMemorySnapshot>(scope, memKey, force, {
         allowBrowser: "none",
       });
       if (plan.cached) {
@@ -290,7 +312,13 @@ export function TicketsWorkspace({
         );
         setEditableFields(cachedDetail.fields);
       }
-      if (plan.skipNetwork) {
+      if (memPlan.cached) {
+        const cachedMem = memPlan.cached.data;
+        setMemory((prev) =>
+          prev && fingerprintData(prev) === memPlan.cached?.fingerprint ? prev : cachedMem,
+        );
+      }
+      if (plan.skipNetwork && memPlan.skipNetwork) {
         setIsLoadingDetail(false);
         return;
       }
@@ -298,7 +326,14 @@ export function TicketsWorkspace({
         setIsLoadingDetail(true);
       }
       try {
-        const data = await fetchTicketDetail(ticketId);
+        const [data, memData] = await Promise.all([
+          plan.skipNetwork && plan.cached
+            ? Promise.resolve(plan.cached.data)
+            : fetchTicketDetail(ticketId),
+          memPlan.skipNetwork && memPlan.cached
+            ? Promise.resolve(memPlan.cached.data)
+            : fetchTicketMemory(ticketId).catch(() => null),
+        ]);
         if (seq !== detailSeqRef.current) return;
         const newFp = setCachedEntry(scope, detailKey, data, {
           persistBrowser: "none",
@@ -306,6 +341,14 @@ export function TicketsWorkspace({
         if (!plan.cached || newFp !== plan.cached.fingerprint || force) {
           setDetail(data);
           setEditableFields(data.fields);
+        }
+        if (memData) {
+          const memFp = setCachedEntry(scope, memKey, memData, {
+            persistBrowser: "none",
+          });
+          if (!memPlan.cached || memFp !== memPlan.cached.fingerprint || force) {
+            setMemory(memData);
+          }
         }
       } catch (err) {
         if (seq !== detailSeqRef.current) return;
@@ -664,6 +707,62 @@ export function TicketsWorkspace({
       await loadQueue();
     } catch (err) {
       handleError(err, "Failed to close ticket.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleSavePreference(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail?.customer_id || !prefKeyInput.trim() || !prefValueInput.trim()) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      await upsertCustomerPreference(detail.customer_id, {
+        pref_key: prefKeyInput.trim(),
+        pref_value: prefValueInput.trim(),
+        confirmation_status: "confirmed",
+      });
+      setPrefValueInput("");
+      setStatusNotice(`Saved customer preference '${prefKeyInput.trim()}'.`);
+      await loadDetail(detail.id, true);
+    } catch (err) {
+      handleError(err, "Failed to save customer preference.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleDeletePreference(prefId: string) {
+    if (!detail?.customer_id) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      await deleteCustomerPreference(detail.customer_id, prefId);
+      setStatusNotice("Removed remembered customer preference and cleared caches.");
+      await loadDetail(detail.id, true);
+    } catch (err) {
+      handleError(err, "Failed to remove customer preference.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleResumeWorkflow(runId: string) {
+    if (!detail) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      const resumed = await resumeWorkflowRun(runId);
+      setStatusNotice(
+        `Resumed workflow ${resumed.id} from durable checkpoint (rev v${resumed.ticket_revision ?? detail.revision}).`,
+      );
+      await loadDetail(detail.id, true);
+    } catch (err) {
+      handleError(err, "Failed to resume workflow run.");
     } finally {
       setIsBusy(false);
     }
@@ -1770,6 +1869,112 @@ export function TicketsWorkspace({
               </div>
             ) : null}
 
+            {/* Context Memory, 4k Budget & Buyer Preferences */}
+            {memory ? (
+              <div className="space-y-3 border-t pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <Database className="h-3.5 w-3.5" />
+                    <span>Context Memory & 4k Prompt Budget</span>
+                  </h3>
+                  <Badge variant="outline" className="font-mono-tabular text-[11px]">
+                    {memory.budget.total_used} / {memory.budget.total_limit} tok ·{" "}
+                    {memory.budget.reduction_pct.toFixed(0)}% vs full ({memory.budget.full_history_tokens})
+                  </Badge>
+                </div>
+
+                {memory.summary ? (
+                  <div className="space-y-2 rounded-xl border bg-muted/15 p-3.5 text-xs">
+                    <p className="text-foreground">{memory.summary.summary_text}</p>
+                    <p className="font-mono-tabular text-[11px] text-muted-foreground">
+                      Budget slots: instr {memory.budget.instructions_used}/
+                      {memory.budget.instructions_limit} · state {memory.budget.state_used}/
+                      {memory.budget.state_limit} · msgs {memory.budget.messages_used}/
+                      {memory.budget.messages_limit} · evidence {memory.budget.evidence_used}/
+                      {memory.budget.evidence_limit} · Redis tier: {memory.redis_backend}
+                    </p>
+                    {memory.summary.superseded_facts.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {memory.summary.superseded_facts.map((sf, idx) => (
+                          <Badge key={`${sf.field_name}-${idx}`} variant="secondary" className="font-mono-tabular text-[10px]">
+                            {sf.field_name}: {String(sf.old_value)} → {String(sf.new_value)}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                    {memory.filtered_irrelevant_sources.length > 0 ? (
+                      <p className="font-mono-tabular text-[11px] text-muted-foreground">
+                        Noise filtered: {memory.filtered_irrelevant_sources.join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {detail.customer_id ? (
+                  <div className="space-y-2 rounded-xl border p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        Remembered Buyer Preferences ({memory.preferences.length})
+                      </span>
+                    </div>
+                    {memory.preferences.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {memory.preferences.map((pref) => (
+                          <div
+                            key={pref.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/30 px-2.5 py-1 font-mono-tabular text-[11px]"
+                          >
+                            <span>
+                              {pref.pref_key}={pref.pref_value}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleDeletePreference(pref.id)}
+                              aria-label={`Remove ${pref.pref_key}`}
+                              className="text-muted-foreground hover:text-destructive"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">
+                        No saved buyer preferences yet.
+                      </p>
+                    )}
+                    <form
+                      onSubmit={(e) => void handleSavePreference(e)}
+                      className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-12"
+                    >
+                      <Input
+                        value={prefKeyInput}
+                        onChange={(e) => setPrefKeyInput(e.target.value)}
+                        placeholder="Key (e.g. packaging)"
+                        className="h-8 text-xs sm:col-span-4"
+                      />
+                      <Input
+                        value={prefValueInput}
+                        onChange={(e) => setPrefValueInput(e.target.value)}
+                        placeholder="Value (e.g. Individual polybags)"
+                        className="h-8 text-xs sm:col-span-6"
+                      />
+                      <Button
+                        type="submit"
+                        size="xs"
+                        variant="outline"
+                        disabled={isBusy || !prefValueInput.trim()}
+                        className="h-8 sm:col-span-2"
+                      >
+                        Save Pref
+                      </Button>
+                    </form>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* LangGraph Workflow Execution & Tool Calls */}
             {detail.workflow_runs && detail.workflow_runs.length > 0 ? (
               <div className="space-y-2 border-t pt-5">
@@ -1782,12 +1987,31 @@ export function TicketsWorkspace({
                     <div key={wf.id} className="space-y-1.5 rounded-xl border p-3.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono-tabular font-medium text-foreground">
-                          {wf.intent} · {wf.current_node}
+                          {wf.intent} · {wf.current_node} · {wf.checkpoints.length} ckpt
                         </span>
-                        <Badge variant="outline" className="text-[11px]">
-                          {wf.status} · {wf.tool_call_count}/{wf.max_tool_calls} tools ·{" "}
-                          {wf.latency_ms} ms
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {wf.pending_approval ? (
+                            <Badge variant="secondary" className="text-[10px]">
+                              pending_approval
+                            </Badge>
+                          ) : null}
+                          <Badge variant="outline" className="text-[11px]">
+                            {wf.status} · {wf.tool_call_count}/{wf.max_tool_calls} tools ·{" "}
+                            {wf.latency_ms} ms
+                          </Badge>
+                          {wf.status.startsWith("paused_") ? (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() => void handleResumeWorkflow(wf.id)}
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              <span>Resume</span>
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                       {wf.manual_task_reason ? (
                         <p className="text-amber-600 dark:text-amber-400">

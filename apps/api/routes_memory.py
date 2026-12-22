@@ -1,4 +1,4 @@
-"""Module 08 HTTP routes: tiered memory, customer preferences, checkpoint recovery & verifier benchmark."""
+"""Module 08 HTTP routes: memory, customer preferences, recovery & verifier benchmark."""
 
 import uuid
 from typing import Annotated

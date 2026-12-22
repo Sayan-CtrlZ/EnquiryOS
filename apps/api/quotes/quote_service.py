@@ -43,11 +43,11 @@ from apps.api.enquiries.ticket_schemas import (
     SendQuoteRequest,
 )
 from apps.api.enquiries.ticket_service import _ticket_to_fields
-from apps.api.workflow.recovery import checkpoint_workflow_pause_or_action
 from apps.api.integrations.outbox import OutboxService
 from apps.api.knowledge.storage import PrivateObjectStore
 from apps.api.quotes.pdf_generator import render_quote_pdf
 from apps.api.quotes.schemas import QuoteExclusions
+from apps.api.workflow.recovery import checkpoint_workflow_pause_or_action
 from apps.api.workflow.schemas import ApprovalRecordSummary
 from apps.api.workflow.tools import (
     ToolValidationError,

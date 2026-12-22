@@ -71,7 +71,7 @@ _SIZE_PAIR_RE = re.compile(
     re.IGNORECASE,
 )
 _TOTAL_QTY_RE = re.compile(
-    r"\b(?:quote|need|for|order|want|get|require)\s+(?:for\s+)?(\d+)\s+"
+    r"\b(?:quote|need|for|order|want|get|require)[:\s]+(?:for\s+)?(\d+)\s+"
     r"(?!(?:XS|S|M|L|XL|XXL|3XL)\b|gsm\b)[A-Za-z]",
     re.IGNORECASE,
 )

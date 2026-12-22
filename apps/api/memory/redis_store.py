@@ -4,7 +4,7 @@ import json
 import threading
 import time
 import uuid
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 import redis
 
@@ -86,7 +86,9 @@ class RedisMemoryStore:
             try:
                 keys = list(self._client.scan_iter(match=f"{prefix}*"))
                 if keys:
-                    removed += int(cast(int, self._client.delete(*keys)))
+                    del_res = self._client.delete(*keys)
+                    if isinstance(del_res, int):
+                        removed += del_res
             except Exception:
                 pass
         with self._lock:

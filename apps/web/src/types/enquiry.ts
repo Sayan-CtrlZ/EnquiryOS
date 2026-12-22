@@ -560,8 +560,11 @@ export interface ToolCallSummary {
 
 export interface CheckpointSummary {
   id: string;
+  ticket_id?: string | null;
   node_name: string;
+  checkpoint_phase?: string;
   step_index: number;
+  idempotency_key?: string | null;
   state_json: Record<string, unknown>;
   created_at: string;
 }
@@ -569,6 +572,7 @@ export interface CheckpointSummary {
 export interface WorkflowRunDetail {
   id: string;
   ticket_id: string;
+  ticket_revision?: number;
   message_id: string | null;
   correlation_id: string | null;
   intent: string;
@@ -576,13 +580,96 @@ export interface WorkflowRunDetail {
   current_node: string;
   tool_call_count: number;
   max_tool_calls: number;
+  error_count?: number;
+  pending_approval?: boolean;
+  quote_id?: string | null;
+  pending_outbox_id?: string | null;
+  resumed_from_checkpoint_id?: string | null;
   latency_ms: number;
   manual_task_reason: string | null;
+  open_questions?: string[];
+  evidence_ids?: string[];
+  tool_results?: Record<string, unknown>;
   state_snapshot: Record<string, unknown>;
+  redis_progress?: Record<string, unknown> | null;
   tool_calls: ToolCallSummary[];
   checkpoints: CheckpointSummary[];
   created_at: string;
   updated_at: string;
+}
+
+export interface TokenBudgetAllocation {
+  instructions_limit: number;
+  state_limit: number;
+  messages_limit: number;
+  evidence_limit: number;
+  total_limit: number;
+  instructions_used: number;
+  state_used: number;
+  messages_used: number;
+  evidence_used: number;
+  total_used: number;
+  full_history_tokens: number;
+  tokens_saved: number;
+  reduction_pct: number;
+  critical_constraints_preserved: boolean;
+  truncated_sections: string[];
+}
+
+export interface SupersededFactRecord {
+  field_name: string;
+  old_value: unknown;
+  new_value: unknown;
+  source_message_id: string | null;
+  revision: number | null;
+  reason: string | null;
+}
+
+export interface CustomerPreferenceRecord {
+  id: string;
+  customer_id: string;
+  pref_key: string;
+  pref_value: string;
+  confirmation_status: string;
+  source_message_id: string | null;
+  revision: number;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationSummaryRecord {
+  id: string;
+  ticket_id: string;
+  summary_text: string;
+  message_count_covered: number;
+  first_message_id: string | null;
+  last_message_id: string | null;
+  cited_message_ids: string[];
+  confirmed_facts: Record<string, unknown>;
+  superseded_facts: SupersededFactRecord[];
+  packed_input_tokens: number;
+  full_history_tokens: number;
+  revision: number;
+  updated_at: string;
+}
+
+export interface TicketMemorySnapshot {
+  ticket_id: string;
+  customer_id: string | null;
+  isolated_from_other_orders: boolean;
+  redis_backend: "redis" | "memory";
+  summary: ConversationSummaryRecord | null;
+  preferences: CustomerPreferenceRecord[];
+  budget: TokenBudgetAllocation;
+  relevant_excerpts: Array<{
+    message_id: string;
+    relevance_score: number;
+    excerpt: string;
+    created_at: string;
+  }>;
+  filtered_irrelevant_sources: string[];
+  packed_prompt_preview: Record<string, string>;
 }
 
 export interface TicketListItem {

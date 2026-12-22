@@ -195,13 +195,18 @@ def resume_workflow_from_checkpoint(
     )
 
     if latest_quote is not None:
-        # Check if outbox already holds a record for this quote revision (idempotency barrier)
+        # Check if outbox already holds a record for this quote or its default idempotency key
         idem_key = f"quote-send:{latest_quote.id}:v{latest_quote.quote_revision}"
         existing_outbox = session.scalar(
-            select(OutboxMessage).where(
+            select(OutboxMessage)
+            .where(
                 OutboxMessage.organisation_id == organisation_id,
-                OutboxMessage.idempotency_key == idem_key,
+                (
+                    (OutboxMessage.quote_id == latest_quote.id)
+                    | (OutboxMessage.idempotency_key == idem_key)
+                ),
             )
+            .order_by(desc(OutboxMessage.created_at))
         )
         if existing_outbox is not None:
             run.pending_outbox_id = existing_outbox.id

@@ -449,7 +449,10 @@ class WorkflowToolExecutor:
             )
             raise ToolValidationError(
                 "TOOL_LOOP_DETECTED",
-                f"Repeated identical call to '{tool_name}' ({seen + 1}x); halted and routed to staff.",
+                (
+                    f"Repeated identical call to '{tool_name}' ({seen + 1}x); "
+                    "halted and routed to staff."
+                ),
             )
 
         if self.call_count >= self.max_tool_calls:

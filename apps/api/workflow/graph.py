@@ -212,7 +212,12 @@ def run_enquiry_workflow(
             "status": "running",
             "notes": [f"Classified intent={intent} rev=v{ticket_revision}"],
         }
-        save_checkpoint(next_state, "intake_and_classify", 1, checkpoint_phase="node_complete")
+        phase = (
+            "before_external_action"
+            if intent in {"policy_question", "quote_request"}
+            else "node_complete"
+        )
+        save_checkpoint(next_state, "intake_and_classify", 1, checkpoint_phase=phase)
         return next_state
 
     def route_after_intake(state: CoordinatorState) -> str:
@@ -230,12 +235,6 @@ def run_enquiry_workflow(
         step_idx = state.get("step_index", 1) + 1
 
         if principal is not None:
-            save_checkpoint(
-                state,
-                "retrieve_policy",
-                step_idx,
-                checkpoint_phase="before_external_action",
-            )
             search_res = KnowledgeService(settings).search(
                 session,
                 principal=principal,
@@ -261,7 +260,7 @@ def run_enquiry_workflow(
             next_state: CoordinatorState = {
                 **state,
                 "current_node": "retrieve_policy",
-                "step_index": step_idx + 1,
+                "step_index": step_idx,
                 "status": "paused_review",
                 "evidence_ids": evidence_ids_list,
                 "tool_results": tool_results,
@@ -284,7 +283,12 @@ def run_enquiry_workflow(
                 "manual_task_reason": "Policy question routed for authenticated staff retrieval.",
                 "notes": notes,
             }
-        save_checkpoint(next_state, "retrieve_policy", next_state["step_index"], checkpoint_phase="before_pause")
+        save_checkpoint(
+            next_state,
+            "retrieve_policy",
+            next_state["step_index"],
+            checkpoint_phase="before_pause",
+        )
         return next_state
 
     def route_complaint(state: CoordinatorState) -> CoordinatorState:
@@ -354,14 +358,6 @@ def run_enquiry_workflow(
                 checkpoint_phase="before_pause",
             )
             return next_state
-
-        save_checkpoint(
-            {**state, "sku": sku},
-            "run_commercial_tools",
-            step_idx,
-            checkpoint_phase="before_external_action",
-        )
-        step_idx += 1
 
         try:
             calc = executor.run_calculate_quote(
@@ -466,7 +462,7 @@ def run_enquiry_workflow(
     run_row.current_node = final_state.get("current_node", "intake_and_classify")
     run_row.tool_call_count = executor.call_count
     run_row.error_count = final_state.get("error_count", executor.error_count)
-    run_row.pending_approval = bool(final_state.get("pending_approval", False))
+    run_row.pending_approval = final_state.get("pending_approval", False)
     run_row.open_questions_json = list(final_state.get("open_questions", []))
     run_row.evidence_ids_json = list(final_state.get("evidence_ids", []))
     run_row.tool_results_json = dict(final_state.get("tool_results", {}))

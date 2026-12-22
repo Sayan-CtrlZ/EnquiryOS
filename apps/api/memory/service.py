@@ -18,7 +18,7 @@ from db.models import (
     Organisation,
     Ticket,
 )
-from sqlalchemy import desc, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from apps.api.auth.audit import record_audit_event
@@ -29,7 +29,6 @@ from apps.api.integrations.llm.prompts import EXTRACT_SYSTEM_PROMPT
 from apps.api.memory.budget import (
     BudgetItem,
     PackedPromptBundle,
-    estimate_tokens,
     pack_prompt_budget,
 )
 from apps.api.memory.redis_store import get_redis_store
@@ -402,7 +401,7 @@ class MemoryService:
         query_text: str | None = None,
         recent_verbatim_count: int = 5,
     ) -> tuple[PackedPromptBundle, TicketMemorySnapshot, list[str]]:
-        """Build 4,000-token bounded context, filter irrelevant docs, and persist rolling summary."""
+        """Build 4k bounded context, filter noise docs, and persist summary."""
         bind_postgres_tenant_context(session, organisation_id)
         ticket = session.scalar(
             select(Ticket).where(
@@ -456,7 +455,9 @@ class MemoryService:
                         field_name=fh.field_name,
                         old_value=fh.old_value,
                         new_value=fh.new_value,
-                        source_message_id=str(fh.source_message_id) if fh.source_message_id else None,
+                        source_message_id=(
+                            str(fh.source_message_id) if fh.source_message_id else None
+                        ),
                         revision=ticket.revision,
                         reason=fh.reason,
                     )
@@ -524,7 +525,7 @@ class MemoryService:
                     text=(
                         f"SUPERSEDED PRIOR VALUE: {latest_corr.field_name} changed from "
                         f"{latest_corr.old_value} to {latest_corr.new_value} "
-                        f"(msg:{str(latest_corr.source_message_id or '')[:8]}). Ignore older values."
+                        f"(msg:{(latest_corr.source_message_id or '')[:8]}). Ignore older values."
                     ),
                     is_critical=True,
                     priority=98,
@@ -535,7 +536,10 @@ class MemoryService:
             state_items.append(
                 BudgetItem(
                     key=f"pref_{pref.pref_key}",
-                    text=f"Customer preference ({pref.confirmation_status}): {pref.pref_key}={pref.pref_value}",
+                    text=(
+                        f"Customer preference ({pref.confirmation_status}): "
+                        f"{pref.pref_key}={pref.pref_value}"
+                    ),
                     is_critical=False,
                     priority=70,
                 )
@@ -554,7 +558,11 @@ class MemoryService:
         # Split messages into covered summary turns + recent verbatim window
         recent_slice = messages[-recent_verbatim_count:] if messages else []
         recent_ids = {m.id for m in recent_slice}
-        older_slice = messages[:-recent_verbatim_count] if len(messages) > recent_verbatim_count else []
+        older_slice = (
+            messages[:-recent_verbatim_count]
+            if len(messages) > recent_verbatim_count
+            else []
+        )
 
         cited_ids: list[str] = [str(m.id) for m in recent_slice]
         summary_lines: list[str] = []
@@ -562,7 +570,8 @@ class MemoryService:
             key_older_refs = [f"msg:{str(m.id)[:8]}" for m in (older_slice[0], older_slice[-1])]
             cited_ids = [str(older_slice[0].id), str(older_slice[-1].id), *cited_ids]
             summary_lines.append(
-                f"Rolling summary ({len(messages)} total messages; {len(older_slice)} earlier turns "
+                f"Rolling summary ({len(messages)} total messages; "
+                f"{len(older_slice)} earlier turns "
                 f"[{', '.join(key_older_refs)}]): Latest confirmed state has "
                 f"product={ticket.product or 'unset'}, "
                 f"total_units={ticket.requested_total_units or 'unset'}, "
@@ -572,7 +581,10 @@ class MemoryService:
             )
             if superseded:
                 corr_notes = [
-                    f"{s.field_name}: {s.old_value} -> {s.new_value} (msg:{str(s.source_message_id or '')[:8]})"
+                    (
+                        f"{s.field_name}: {s.old_value} -> {s.new_value} "
+                        f"(msg:{(s.source_message_id or '')[:8]})"
+                    )
                     for s in superseded[-3:]
                 ]
                 summary_lines.append(f"Superseded history: {'; '.join(corr_notes)}.")
@@ -626,7 +638,7 @@ class MemoryService:
             att_text = " ".join(
                 filter(
                     None,
-                    [att.filename, att.transcript_text, att.extracted_text, att.staff_notes],
+                    [att.filename, att.transcript_text, att.staff_notes],
                 )
             ).strip()
             if not att_text:

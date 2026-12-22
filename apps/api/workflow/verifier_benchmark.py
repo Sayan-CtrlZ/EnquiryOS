@@ -3,7 +3,7 @@
 import json
 import time
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from apps.api.config import Settings
 from apps.api.enquiries.schemas import ProcessEnquiryRequest
@@ -113,7 +113,9 @@ def run_verifier_benchmark(settings: Settings) -> VerifierBenchmarkReport:
     )
 
     error_reduction = single_errors - verifier_errors
-    recommendation = "adopt_verifier" if error_reduction > 0 else "retain_single_workflow"
+    recommendation: Literal["retain_single_workflow", "adopt_verifier"] = (
+        "adopt_verifier" if error_reduction > 0 else "retain_single_workflow"
+    )
     rationale = (
         f"Evaluated {count} fixture cases offline (mock): "
         f"single_workflow achieved {single_correct}/{count} exact decisions "
