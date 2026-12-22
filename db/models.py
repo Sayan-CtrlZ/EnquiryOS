@@ -382,6 +382,10 @@ class Message(Base):
     buyer_timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Dubai")
     job_id: Mapped[str] = mapped_column(String(64), nullable=False)
     processing_status: Mapped[str] = mapped_column(String(32), nullable=False, default="processed")
+    is_redacted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    retention_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -821,13 +825,30 @@ class WorkflowRun(Base):
         Uuid(as_uuid=True), ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
     )
     correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ticket_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     intent: Mapped[str] = mapped_column(String(40), nullable=False, default="quote_request")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="running")
     current_node: Mapped[str] = mapped_column(String(64), nullable=False, default="intake")
     tool_call_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_tool_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    pending_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    quote_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
+    )
+    pending_outbox_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("outbox.id", ondelete="SET NULL"), nullable=True
+    )
+    resumed_from_checkpoint_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True
+    )
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     manual_task_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    open_questions_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    evidence_ids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    tool_results_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
     state_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -881,8 +902,15 @@ class Checkpoint(Base):
     workflow_run_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False
     )
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=True
+    )
     node_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    checkpoint_phase: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="node_complete"
+    )
     step_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     state_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -1077,6 +1105,86 @@ class Reminder(Base):
     cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class CustomerPreference(Base):
+    """Remembered customer preferences scoped strictly per tenant and customer."""
+
+    __tablename__ = "customer_preferences"
+    __table_args__ = (
+        UniqueConstraint(
+            "organisation_id",
+            "customer_id",
+            "pref_key",
+            name="uq_customer_prefs_org_cust_key",
+        ),
+        Index("ix_customer_prefs_org_cust", "organisation_id", "customer_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), nullable=False
+    )
+    pref_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    pref_value: Mapped[str] = mapped_column(Text, nullable=False)
+    confirmation_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="confirmed"
+    )
+    source_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class ConversationSummary(Base):
+    """Rolling ticket conversation summary with source message refs & token budget metrics."""
+
+    __tablename__ = "conversation_summaries"
+    __table_args__ = (
+        UniqueConstraint("ticket_id", name="uq_conversation_summaries_ticket"),
+        Index("ix_conversation_summaries_org_ticket", "organisation_id", "ticket_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    ticket_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
+    )
+    summary_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    message_count_covered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    first_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    last_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    cited_message_ids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    confirmed_facts_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    superseded_facts_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    packed_input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    full_history_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
