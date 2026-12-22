@@ -123,43 +123,6 @@ class Membership(Base):
     )
 
 
-class Reminder(Base):
-    """Business-calendar follow-up reminder auto-paused/cancelled on reply, opt-out, or close."""
-
-    __tablename__ = "reminders"
-    __table_args__ = (
-        Index("ix_reminders_org_status_due", "organisation_id", "status", "due_at"),
-        Index("ix_reminders_ticket", "ticket_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
-    )
-    ticket_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
-    )
-    quote_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
-    )
-    created_by: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduled")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    business_days_delay: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
-    suggested_reply: Mapped[str] = mapped_column(Text, nullable=False)
-    cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
-
 class UserSession(Base):
     """Hardened server-side authenticated session invalidated immediately on revocation."""
 
@@ -363,43 +326,6 @@ class Ticket(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     buyer_timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Dubai")
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
-
-class Reminder(Base):
-    """Business-calendar follow-up reminder auto-paused/cancelled on reply, opt-out, or close."""
-
-    __tablename__ = "reminders"
-    __table_args__ = (
-        Index("ix_reminders_org_status_due", "organisation_id", "status", "due_at"),
-        Index("ix_reminders_ticket", "ticket_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
-    )
-    ticket_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
-    )
-    quote_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
-    )
-    created_by: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduled")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    business_days_delay: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
-    suggested_reply: Mapped[str] = mapped_column(Text, nullable=False)
-    cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -669,43 +595,6 @@ class Document(Base):
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
 
-
-class Reminder(Base):
-    """Business-calendar follow-up reminder auto-paused/cancelled on reply, opt-out, or close."""
-
-    __tablename__ = "reminders"
-    __table_args__ = (
-        Index("ix_reminders_org_status_due", "organisation_id", "status", "due_at"),
-        Index("ix_reminders_ticket", "ticket_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
-    )
-    ticket_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
-    )
-    quote_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
-    )
-    created_by: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduled")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    business_days_delay: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
-    suggested_reply: Mapped[str] = mapped_column(Text, nullable=False)
-    cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
     versions: Mapped[list["DocumentVersion"]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
@@ -789,43 +678,6 @@ class IngestionJob(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
-
-class Reminder(Base):
-    """Business-calendar follow-up reminder auto-paused/cancelled on reply, opt-out, or close."""
-
-    __tablename__ = "reminders"
-    __table_args__ = (
-        Index("ix_reminders_org_status_due", "organisation_id", "status", "due_at"),
-        Index("ix_reminders_ticket", "ticket_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
-    )
-    ticket_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
-    )
-    quote_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
-    )
-    created_by: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduled")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    business_days_delay: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
-    suggested_reply: Mapped[str] = mapped_column(Text, nullable=False)
-    cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -977,43 +829,6 @@ class WorkflowRun(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     manual_task_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     state_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
-
-class Reminder(Base):
-    """Business-calendar follow-up reminder auto-paused/cancelled on reply, opt-out, or close."""
-
-    __tablename__ = "reminders"
-    __table_args__ = (
-        Index("ix_reminders_org_status_due", "organisation_id", "status", "due_at"),
-        Index("ix_reminders_ticket", "ticket_id"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
-    )
-    ticket_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
-    )
-    quote_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
-    )
-    created_by: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduled")
-    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    business_days_delay: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
-    suggested_reply: Mapped[str] = mapped_column(Text, nullable=False)
-    cancel_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    buyer_opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

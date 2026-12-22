@@ -66,7 +66,9 @@ def evaluate_enquiry_fields(
     """Validate required fields, quantity totals, and safety flags before quoting."""
     missing_fields: list[str] = []
     issues: list[ValidationIssue] = []
-    active_req = set(required_fields) if required_fields is not None else set(DEFAULT_REQUIRED_FIELDS)
+    active_req = (
+        set(required_fields) if required_fields is not None else set(DEFAULT_REQUIRED_FIELDS)
+    )
 
     for field_name, label in _REQUIRED_FIELD_LABELS:
         if field_name not in active_req:

@@ -292,7 +292,9 @@ def commit_catalog_csv(
             if first_err
             else "CSV contains invalid rows."
         )
-        raise DomainValidationError(f"Catalog CSV validation failed ({reason}). Fix errors before committing.")
+        raise DomainValidationError(
+            f"Catalog CSV validation failed ({reason}). Fix errors before committing."
+        )
 
     bind_postgres_tenant_context(session, admin.organisation_id)
     now = datetime.now(UTC)

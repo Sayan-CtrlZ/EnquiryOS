@@ -4,9 +4,12 @@ import type {
   AttachmentSummary,
   AuditEventRecord,
   AuthSessionResponse,
+  CatalogOverviewResponse,
   ChannelsStatusResponse,
   ChunkExcerptResponse,
   ChunkStrategy,
+  CsvImportCommitResponse,
+  CsvImportPreviewResponse,
   DocumentSummary,
   DocumentType,
   DocumentUploadResponse,
@@ -15,11 +18,15 @@ import type {
   HealthResponse,
   IngestMessagePayload,
   IngestMessageResponse,
+  IngestionJobSummary,
   OrganisationPolicyResponse,
   OutboxMessageSummary,
+  OverviewDashboardResponse,
   PersistedQuoteSummary,
   ProcessEnquiryPayload,
   RecalculateEnquiryPayload,
+  ReminderRecord,
+  ReminderStatus,
   SearchResponse,
   SseFrameItem,
   StaffRole,
@@ -246,8 +253,12 @@ export function fetchPolicies(): Promise<OrganisationPolicyResponse> {
 }
 
 export function updatePolicies(payload: {
+  default_timezone?: string;
   retention_days?: number;
   external_sends_enabled?: boolean;
+  required_fields?: string[];
+  reminder_delay_business_days?: number;
+  working_days?: number[];
 }): Promise<OrganisationPolicyResponse> {
   return requestJson<OrganisationPolicyResponse>("/v1/admin/policies", {
     method: "PATCH",
@@ -520,4 +531,80 @@ export function markOutboxManualSent(
     method: "POST",
     body: JSON.stringify({ note: note ?? null }),
   });
+}
+
+export function fetchOverviewDashboard(params?: {
+  bucket?: string;
+  owner_id?: string;
+  channel?: string;
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+}): Promise<OverviewDashboardResponse> {
+  const qs = new URLSearchParams();
+  if (params?.bucket && params.bucket !== "all") qs.set("bucket", params.bucket);
+  if (params?.owner_id && params.owner_id !== "all") qs.set("owner_id", params.owner_id);
+  if (params?.channel && params.channel !== "all") qs.set("channel", params.channel);
+  if (params?.search?.trim()) qs.set("search", params.search.trim());
+  if (params?.date_from) qs.set("date_from", params.date_from);
+  if (params?.date_to) qs.set("date_to", params.date_to);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<OverviewDashboardResponse>(`/v1/dashboard/overview${suffix}`);
+}
+
+export function scheduleTicketReminder(
+  ticketId: string,
+  payload?: { business_days?: number; custom_note?: string; quote_id?: string },
+): Promise<ReminderRecord> {
+  return requestJson<ReminderRecord>(`/v1/tickets/${ticketId}/reminders`, {
+    method: "POST",
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function updateReminderStatus(
+  reminderId: string,
+  status: ReminderStatus,
+  reason?: string,
+): Promise<ReminderRecord> {
+  return requestJson<ReminderRecord>(`/v1/reminders/${reminderId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, reason: reason ?? null }),
+  });
+}
+
+export function unmergeTicket(
+  ticketId: string,
+  sourceTicketId?: string,
+  reason?: string,
+): Promise<TicketDetailResponse> {
+  return requestJson<TicketDetailResponse>(`/v1/tickets/${ticketId}/unmerge`, {
+    method: "POST",
+    body: JSON.stringify({
+      source_ticket_id: sourceTicketId ?? null,
+      reason: reason ?? null,
+    }),
+  });
+}
+
+export function fetchCatalogOverview(): Promise<CatalogOverviewResponse> {
+  return requestJson<CatalogOverviewResponse>("/v1/catalog/overview");
+}
+
+export function previewCatalogCsv(csvContent: string): Promise<CsvImportPreviewResponse> {
+  return requestJson<CsvImportPreviewResponse>("/v1/admin/products/import/preview", {
+    method: "POST",
+    body: JSON.stringify({ csv_content: csvContent }),
+  });
+}
+
+export function commitCatalogCsv(csvContent: string): Promise<CsvImportCommitResponse> {
+  return requestJson<CsvImportCommitResponse>("/v1/admin/products/import/commit", {
+    method: "POST",
+    body: JSON.stringify({ csv_content: csvContent }),
+  });
+}
+
+export function fetchIngestionJobs(): Promise<IngestionJobSummary[]> {
+  return requestJson<IngestionJobSummary[]>("/v1/jobs");
 }

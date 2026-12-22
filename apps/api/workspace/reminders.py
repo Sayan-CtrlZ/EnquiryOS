@@ -42,13 +42,15 @@ def compute_business_due_at(
         raise DomainValidationError("business_days delay must be at least 1.")
 
     allowed_weekdays = {
-        int(d) for d in (working_days if working_days else DEFAULT_WORKING_DAYS) if 0 <= int(d) <= 6
+        d for d in (working_days if working_days else DEFAULT_WORKING_DAYS) if 0 <= d <= 6
     }
     if not allowed_weekdays:
         allowed_weekdays = set(DEFAULT_WORKING_DAYS)
 
     tz: ZoneInfo = get_zoneinfo(timezone_name)
-    utc_start = start_dt.replace(tzinfo=UTC) if start_dt.tzinfo is None else start_dt.astimezone(UTC)
+    utc_start = (
+        start_dt.replace(tzinfo=UTC) if start_dt.tzinfo is None else start_dt.astimezone(UTC)
+    )
     local_dt = utc_start.astimezone(tz)
 
     current_date = local_dt.date()
@@ -86,7 +88,9 @@ def reminder_to_record(row: Reminder) -> ReminderRecord:
     )
 
 
-def _build_suggested_followup_reply(ticket: Ticket, quote: Quote | None, custom_note: str | None) -> str:
+def _build_suggested_followup_reply(
+    ticket: Ticket, quote: Quote | None, custom_note: str | None
+) -> str:
     product_label = ticket.product or "your garment enquiry"
     if quote is not None:
         quote_bit = (
@@ -125,7 +129,9 @@ def schedule_ticket_reminder(
     if ticket is None:
         raise NotFoundError(f"Ticket {ticket_id} not found.")
     if principal.role == "sales_rep" and ticket.owner_id != principal.user_id:
-        raise ForbiddenError("Sales representatives can only schedule reminders on assigned tickets.")
+        raise ForbiddenError(
+            "Sales representatives can only schedule reminders on assigned tickets."
+        )
     if ticket.stage == "closed":
         raise DomainValidationError("Cannot schedule a follow-up reminder on a closed ticket.")
 
@@ -229,7 +235,7 @@ def update_reminder_status(
     organisation_id: uuid.UUID,
     reminder_id: uuid.UUID,
     principal: AuthPrincipal,
-    new_status: Literal_Status,
+    new_status: ReminderStatus,
     reason: str | None = None,
     correlation_id: str | None = None,
 ) -> Reminder:
@@ -245,7 +251,11 @@ def update_reminder_status(
         raise NotFoundError(f"Reminder {reminder_id} not found.")
 
     ticket = session.get(Ticket, reminder.ticket_id)
-    if ticket is not None and principal.role == "sales_rep" and ticket.owner_id != principal.user_id:
+    if (
+        ticket is not None
+        and principal.role == "sales_rep"
+        and ticket.owner_id != principal.user_id
+    ):
         raise ForbiddenError("Sales representatives can only manage reminders on assigned tickets.")
 
     prev = reminder.status
@@ -267,14 +277,15 @@ def update_reminder_status(
         resource_id=str(reminder.id),
         ticket_id=reminder.ticket_id,
         correlation_id=correlation_id,
-        diff_summary={"from_status": prev, "to_status": new_status, "reason": reminder.cancel_reason},
+        diff_summary={
+            "from_status": prev,
+            "to_status": new_status,
+            "reason": reminder.cancel_reason,
+        },
     )
     session.commit()
     session.refresh(reminder)
     return reminder
-
-
-Literal_Status = ReminderStatus
 
 
 def cancel_active_reminders_for_ticket(

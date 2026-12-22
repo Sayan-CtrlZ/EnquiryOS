@@ -1236,10 +1236,13 @@ class TicketService:
             owner_name=owner.full_name if owner else None,
             customer_name=customer.display_name or customer.external_id if customer else None,
             customer_id=customer.id if customer else None,
-            customer_email=customer.email or (
-                customer.external_id if customer and "@" in customer.external_id else None
+            customer_email=(
+                customer.email
+                or (customer.external_id if "@" in customer.external_id else None)
+                if customer is not None
+                else None
             ),
-            customer_phone=customer.phone,
+            customer_phone=customer.phone if customer is not None else None,
             merged_into_ticket_id=ticket.merged_into_ticket_id,
             previous_enquiries=previous_enquiries,
             reminders=reminders,

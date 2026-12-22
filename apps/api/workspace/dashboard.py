@@ -42,7 +42,9 @@ def _compute_overdue_info(
     today_local = now_utc.astimezone(org_tz).date()
     if ticket.due_date is not None and ticket.due_date < today_local:
         days_past = (today_local - ticket.due_date).days
-        return True, f"Target deadline passed {days_past} day(s) ago ({ticket.due_date.isoformat()})"
+        return True, (
+            f"Target deadline passed {days_past} day(s) ago ({ticket.due_date.isoformat()})"
+        )
 
     if ticket.stage == "sent" and active_quote is not None and active_quote.sent_at is not None:
         sent_utc = _as_utc(active_quote.sent_at)
@@ -325,7 +327,9 @@ def get_customer_detail(
     if principal.role == "sales_rep":
         visible = [t for t in tickets if t.owner_id == principal.user_id]
         if tickets and not visible:
-            raise ForbiddenError("Sales representatives cannot inspect unassigned customer histories.")
+            raise ForbiddenError(
+                "Sales representatives cannot inspect unassigned customer histories."
+            )
         tickets = visible
 
     return CustomerDetailResponse(

@@ -159,6 +159,187 @@ export interface HealthResponse {
   database_ready?: boolean;
 }
 
+export type QueueBucket = "new" | "waiting" | "overdue" | "awaiting_approval" | "closed";
+export type ReminderStatus =
+  | "scheduled"
+  | "paused"
+  | "cancelled"
+  | "ready_for_review"
+  | "dismissed";
+
+export interface OverviewCounts {
+  new: number;
+  waiting: number;
+  overdue: number;
+  awaiting_approval: number;
+  closed: number;
+  total: number;
+}
+
+export interface AssigneeOption {
+  id: string;
+  full_name: string;
+  role: string;
+}
+
+export interface OverviewTicketRow {
+  id: string;
+  stage: TicketStage;
+  queue_bucket: QueueBucket;
+  owner_id: string | null;
+  owner_name: string | null;
+  customer_id: string | null;
+  customer_name: string | null;
+  channel: string | null;
+  thread_reference: string | null;
+  product: string | null;
+  requested_total_units: number | null;
+  next_action: string;
+  due_date: string | null;
+  is_overdue: boolean;
+  overdue_reason: string | null;
+  age_hours: number;
+  revision: number;
+  active_quote_subtotal: string | null;
+  active_quote_currency: string | null;
+  active_reminder_count: number;
+  next_reminder_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OverviewDashboardResponse {
+  counts: OverviewCounts;
+  items: OverviewTicketRow[];
+  assignees: AssigneeOption[];
+  channels: string[];
+  as_of: string;
+}
+
+export interface ReminderRecord {
+  id: string;
+  ticket_id: string;
+  quote_id: string | null;
+  status: ReminderStatus;
+  due_at: string;
+  business_days_delay: number;
+  suggested_reply: string;
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  buyer_opted_out: boolean;
+  created_at: string;
+}
+
+export interface CustomerEnquiryLink {
+  id: string;
+  stage: TicketStage;
+  product: string | null;
+  requested_total_units: number | null;
+  due_date: string | null;
+  merged_into_ticket_id: string | null;
+  updated_at: string;
+}
+
+export interface MergedSourceSummary {
+  source_ticket_id: string;
+  message_count: number;
+  attachment_count: number;
+  closed_reason: string | null;
+  updated_at: string;
+}
+
+export interface CatalogRateHistoryEntry {
+  id: string;
+  unit_rate: string;
+  currency: string;
+  min_qty: number;
+  max_qty: number | null;
+  rate_version: string;
+  effective_from: string;
+  effective_to: string | null;
+  is_approved: boolean;
+}
+
+export interface CatalogVariantOverview {
+  variant_id: string;
+  size: string;
+  available_units: number;
+  warehouse: string | null;
+  stock_checked_at: string | null;
+  current_rate: string | null;
+  currency: string | null;
+  current_rate_version: string | null;
+  rate_history: CatalogRateHistoryEntry[];
+}
+
+export interface CatalogProductOverview {
+  product_id: string;
+  sku: string;
+  product_name: string;
+  colour: string;
+  material: string;
+  gsm: number;
+  variants: CatalogVariantOverview[];
+}
+
+export interface AuthorizedDiscountRule {
+  code: string;
+  min_qty: number;
+  discount_pct: string;
+}
+
+export interface CatalogOverviewResponse {
+  products: CatalogProductOverview[];
+  discount_rules: AuthorizedDiscountRule[];
+}
+
+export interface CsvImportPreviewRow {
+  row_number: number;
+  valid: boolean;
+  errors: string[];
+  sku: string;
+  product_name: string;
+  colour: string;
+  material: string;
+  gsm: number | null;
+  size: string;
+  available_units: number | null;
+  unit_rate: string | null;
+  currency: string;
+  min_qty: number;
+  max_qty: number | null;
+  rate_version: string;
+  warehouse: string;
+}
+
+export interface CsvImportPreviewResponse {
+  total_rows: number;
+  valid_count: number;
+  error_count: number;
+  can_commit: boolean;
+  rows: CsvImportPreviewRow[];
+}
+
+export interface CsvImportCommitResponse {
+  imported_rows: number;
+  products_upserted: number;
+  variants_upserted: number;
+  rates_created: number;
+}
+
+export interface IngestionJobSummary {
+  id: string;
+  document_id: string;
+  version_id: string;
+  job_type: string;
+  status: string;
+  progress_pct: number;
+  details: Record<string, unknown> | null;
+  error_summary: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type TicketStage =
   | "new"
   | "clarifying"
@@ -452,6 +633,13 @@ export interface TicketDetailResponse {
   workflow_runs?: WorkflowRunDetail[];
   attachments?: AttachmentSummary[];
   outbox_messages?: OutboxMessageSummary[];
+  customer_id?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
+  merged_into_ticket_id?: string | null;
+  previous_enquiries?: CustomerEnquiryLink[];
+  reminders?: ReminderRecord[];
+  merged_sources?: MergedSourceSummary[];
   created_at: string;
   updated_at: string;
 }
@@ -509,6 +697,10 @@ export interface OrganisationPolicyResponse {
   default_timezone: string;
   retention_days: number;
   external_sends_enabled: boolean;
+  required_fields: string[];
+  reminder_delay_business_days: number;
+  working_days: number[];
+  auto_send_reminders: boolean;
 }
 
 export interface TenantRateRecord {
@@ -516,10 +708,13 @@ export interface TenantRateRecord {
   sku: string;
   product_name: string;
   size: string;
+  min_qty?: number;
+  max_qty?: number | null;
   unit_rate: string;
   currency: string;
   rate_version: string;
   is_approved: boolean;
+  effective_from?: string | null;
 }
 
 export interface AuditEventRecord {
