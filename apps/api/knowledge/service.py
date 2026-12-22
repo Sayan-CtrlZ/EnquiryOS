@@ -5,7 +5,7 @@ import re
 import time
 import uuid
 from datetime import UTC, datetime
-from typing import cast
+from typing import Literal, cast
 
 import numpy as np
 from db.models import (
@@ -691,8 +691,10 @@ class KnowledgeService:
         principal: AuthPrincipal,
         req: SearchRequest,
         correlation_id: str | None = None,
+        retrieval_mode: Literal["vector", "bm25", "hybrid", "hybrid_rerank"] = "hybrid_rerank",
+        bypass_cache: bool = False,
     ) -> SearchResponse:
-        """Execute tenant-scoped hybrid search (pgvector + BM25 + RRF + rerank) with checks."""
+        """Execute tenant-scoped retrieval (vector/bm25/hybrid/hybrid_rerank) with checks."""
         t0 = time.monotonic()
         bind_postgres_tenant_context(session, principal.organisation_id)
         allowed_scopes = _allowed_scopes_for_role(principal.role)
@@ -702,15 +704,19 @@ class KnowledgeService:
         cache_input = (
             f"{normalized_q}|{principal.role}|{req.document_type or '*'}|"
             f"{req.top_k}|{req.include_answer}|{req.provider or self._settings.model_provider}|"
-            f"{version_snapshot}"
+            f"{retrieval_mode}|{version_snapshot}"
         )
         cache_key = hashlib.sha256(cache_input.encode("utf-8")).hexdigest()
 
-        cached = session.scalar(
-            select(RagAnswerCache).where(
-                RagAnswerCache.organisation_id == principal.organisation_id,
-                RagAnswerCache.cache_key == cache_key,
-                RagAnswerCache.is_valid.is_(True),
+        cached = (
+            None
+            if bypass_cache
+            else session.scalar(
+                select(RagAnswerCache).where(
+                    RagAnswerCache.organisation_id == principal.organisation_id,
+                    RagAnswerCache.cache_key == cache_key,
+                    RagAnswerCache.is_valid.is_(True),
+                )
             )
         )
         if cached is not None:
@@ -809,19 +815,33 @@ class KnowledgeService:
         bm25_pairs.sort(key=lambda item: item[1], reverse=True)
         bm25_ranked = [cid for cid, _ in bm25_pairs]
 
-        # 3) Reciprocal Rank Fusion (k = 60)
+        # 3) Single-variable retrieval strategy selection (vector / bm25 / hybrid / hybrid_rerank)
         rrf_scores: dict[uuid.UUID, float] = {}
-        for rank, cid in enumerate(vector_ranked, start=1):
-            rrf_scores[cid] = rrf_scores.get(cid, 0.0) + (1.0 / (60.0 + rank))
-        for rank, cid in enumerate(bm25_ranked, start=1):
-            rrf_scores[cid] = rrf_scores.get(cid, 0.0) + (1.0 / (60.0 + rank))
+        if retrieval_mode == "vector":
+            candidate_pool_ids = vector_ranked[: req.top_k]
+            for rank, cid in enumerate(candidate_pool_ids, start=1):
+                rrf_scores[cid] = 1.0 / (60.0 + rank)
+        elif retrieval_mode == "bm25":
+            candidate_pool_ids = bm25_ranked[: req.top_k]
+            for rank, cid in enumerate(candidate_pool_ids, start=1):
+                rrf_scores[cid] = 1.0 / (60.0 + rank)
+        else:
+            for rank, cid in enumerate(vector_ranked, start=1):
+                rrf_scores[cid] = rrf_scores.get(cid, 0.0) + (1.0 / (60.0 + rank))
+            for rank, cid in enumerate(bm25_ranked, start=1):
+                rrf_scores[cid] = rrf_scores.get(cid, 0.0) + (1.0 / (60.0 + rank))
 
-        fused_ids = sorted(rrf_scores, key=lambda cid: rrf_scores[cid], reverse=True)
-        candidate_pool_ids = fused_ids[: max(req.top_k * 3, 10)]
+            fused_ids = sorted(rrf_scores, key=lambda cid: rrf_scores[cid], reverse=True)
+            candidate_pool_ids = (
+                fused_ids[: req.top_k]
+                if retrieval_mode == "hybrid"
+                else fused_ids[: max(req.top_k * 3, 10)]
+            )
+
         candidate_chunks = [chunks_by_id[cid] for cid in candidate_pool_ids]
         candidate_rrf = [rrf_scores[cid] for cid in candidate_pool_ids]
 
-        # 4) Reranking
+        # 4) Cross-encoder / term-salience scoring (re-orders only in hybrid_rerank mode)
         rerank_scores = self._reranker.score_pairs(
             req.query,
             [c.content for c in candidate_chunks],
@@ -840,7 +860,8 @@ class KnowledgeService:
                     r_score,
                 )
             )
-        ranked_records.sort(key=lambda item: (item[4], item[3]), reverse=True)
+        if retrieval_mode == "hybrid_rerank":
+            ranked_records.sort(key=lambda item: (item[4], item[3]), reverse=True)
         top_records = ranked_records[: req.top_k]
 
         citations: list[SearchCitation] = []
@@ -971,16 +992,17 @@ class KnowledgeService:
             warning=warning_msg,
         )
 
-        session.add(
-            RagAnswerCache(
-                organisation_id=principal.organisation_id,
-                cache_key=cache_key,
-                question_normalized=normalized_q[:500],
-                document_version_snapshot=version_snapshot,
-                answer_payload=response.model_dump(mode="json"),
-                is_valid=True,
+        if not bypass_cache:
+            session.add(
+                RagAnswerCache(
+                    organisation_id=principal.organisation_id,
+                    cache_key=cache_key,
+                    question_normalized=normalized_q[:500],
+                    document_version_snapshot=version_snapshot,
+                    answer_payload=response.model_dump(mode="json"),
+                    is_valid=True,
+                )
             )
-        )
         record_audit_event(
             session,
             organisation_id=principal.organisation_id,
