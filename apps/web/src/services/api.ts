@@ -11,10 +11,17 @@ import type {
   CsvImportCommitResponse,
   CsvImportPreviewResponse,
   CustomerPreferenceRecord,
+  DatasetManifestResponse,
   DocumentSummary,
   DocumentType,
   DocumentUploadResponse,
   EnquiryEvaluationResponse,
+  EvalGenerationMode,
+  EvalRetrievalMode,
+  EvalReviewVerdict,
+  EvalRunDetail,
+  EvalRunSummary,
+  EvalSplit,
   FixturesResponse,
   HealthResponse,
   IngestMessagePayload,
@@ -661,5 +668,44 @@ export function deleteCustomerPreference(
 export function resumeWorkflowRun(runId: string): Promise<WorkflowRunDetail> {
   return requestJson<WorkflowRunDetail>(`/v1/workflows/${runId}/resume`, {
     method: "POST",
+  });
+}
+
+export function fetchEvalDatasetInfo(): Promise<DatasetManifestResponse> {
+  return requestJson<DatasetManifestResponse>("/v1/evals/dataset-info");
+}
+
+export function fetchEvalRuns(limit = 20): Promise<EvalRunSummary[]> {
+  return requestJson<EvalRunSummary[]>(`/v1/evals?limit=${limit}`);
+}
+
+export function triggerEvalRun(payload: {
+  split: EvalSplit;
+  retrieval_mode: EvalRetrievalMode;
+  generation_mode: EvalGenerationMode;
+  run_ablations: boolean;
+  inject_stale_policy: boolean;
+}): Promise<EvalRunDetail> {
+  return requestJson<EvalRunDetail>("/v1/evals", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchEvalRunDetail(runId: string): Promise<EvalRunDetail> {
+  return requestJson<EvalRunDetail>(`/v1/evals/${runId}`);
+}
+
+export function submitEvalReview(
+  runId: string,
+  payload: {
+    case_id: string;
+    verdict: EvalReviewVerdict;
+    notes?: string;
+  },
+): Promise<EvalRunDetail> {
+  return requestJson<EvalRunDetail>(`/v1/evals/${runId}/review`, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

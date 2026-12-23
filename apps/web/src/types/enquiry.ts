@@ -941,3 +941,161 @@ export interface RecalculateEnquiryPayload {
   timezone: string | null;
   stock_overrides: Record<string, number> | null;
 }
+
+export type EvalRetrievalMode = "vector" | "bm25" | "hybrid" | "hybrid_rerank";
+export type EvalGenerationMode = "direct" | "grounded";
+export type EvalSplit = "eval" | "dev";
+export type EvalReviewVerdict =
+  | "confirmed_pass"
+  | "confirmed_failure"
+  | "false_positive_waived"
+  | "approve_release"
+  | "reject_release";
+
+export interface RetrievalAblationRow {
+  mode: EvalRetrievalMode;
+  total_queries: number;
+  recall_at_5: number;
+  top1_citation_accuracy: number;
+  citation_correctness: number;
+  missed_sku_codes_count: number;
+  missed_sku_codes: string[];
+  avg_latency_ms: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+}
+
+export interface GenerationAblationRow {
+  mode: EvalGenerationMode;
+  total_cases: number;
+  grounded_accuracy: number;
+  unsupported_claims: number;
+  abstain_accuracy: number;
+  human_review_disputes: number;
+  avg_latency_ms: number;
+}
+
+export interface WorkflowEvaluationMetrics {
+  intent_accuracy: number;
+  required_fields_accuracy: number;
+  clarifying_question_accuracy: number;
+  quote_total_exact_rate: number;
+  state_transition_accuracy: number;
+  tool_call_accuracy: number;
+  escalation_accuracy: number;
+  duplicate_handling_passed: boolean;
+  approval_gate_passed: boolean;
+  tenant_isolation_passed: boolean;
+  prompt_injection_block_rate: number;
+}
+
+export interface OpsTelemetryMetrics {
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  first_streamed_event_p50_ms: number;
+  first_streamed_event_p95_ms: number;
+  stage_timings_p50_ms: {
+    extraction_ms: number;
+    retrieval_ms: number;
+    workflow_ms: number;
+    quote_calc_ms: number;
+  };
+  total_tokens: number;
+  estimated_cost_usd: string;
+  fallback_rate: number;
+  failed_tool_calls: number;
+  staff_correction_rate: number;
+  hardware: string;
+}
+
+export interface RedactedFailureTrace {
+  case_id: string;
+  category: string;
+  severity: "critical" | "high" | "medium";
+  failure_type: string;
+  question: string;
+  retrieved_document_title: string | null;
+  retrieved_document_version: string | null;
+  expected_source: string | null;
+  unsupported_claim: string | null;
+  expected_outcome: string;
+  actual_outcome: string;
+  requires_human_review: boolean;
+  resolved_by_human: boolean;
+  human_verdict: string | null;
+}
+
+export interface EvalScoresSummary {
+  overall_pass_rate: number;
+  critical_failures: number;
+  pricing_regressions: number;
+  isolation_regressions: number;
+  delivery_bypass_regressions: number;
+  unsupported_claim_regressions: number;
+  category_pass_rates: Record<string, number>;
+  workflow: WorkflowEvaluationMetrics;
+}
+
+export interface EvalHumanReviewItem {
+  id: string;
+  eval_run_id: string;
+  case_id: string;
+  reviewer_user_id: string | null;
+  verdict: EvalReviewVerdict;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface EvalRunDiff {
+  previous_run_id: string;
+  previous_commit_sha: string;
+  previous_retrieval_mode: string;
+  previous_generation_mode: string;
+  pass_rate_delta: number;
+  critical_failures_delta: number;
+  new_failure_case_ids: string[];
+  resolved_failure_case_ids: string[];
+  config_changes: string[];
+}
+
+export interface EvalRunSummary {
+  id: string;
+  dataset_name: string;
+  dataset_version: string;
+  dataset_split: EvalSplit;
+  commit_sha: string;
+  model_version: string;
+  prompt_version: string;
+  retrieval_mode: EvalRetrievalMode;
+  generation_mode: EvalGenerationMode;
+  inject_stale_policy: boolean;
+  status: string;
+  deployment_blocked: boolean;
+  block_reasons: string[];
+  requires_human_review: boolean;
+  human_release_approved: boolean | null;
+  total_cases: number;
+  passed_cases: number;
+  scores: EvalScoresSummary;
+  ops_metrics: OpsTelemetryMetrics;
+  created_at: string;
+}
+
+export interface EvalRunDetail extends EvalRunSummary {
+  fixture_hashes: Record<string, string>;
+  failures: RedactedFailureTrace[];
+  retrieval_ablation: RetrievalAblationRow[];
+  generation_ablation: GenerationAblationRow[];
+  human_reviews: EvalHumanReviewItem[];
+  diff_from_previous: EvalRunDiff | null;
+}
+
+export interface DatasetManifestResponse {
+  dataset_name: string;
+  dataset_version: string;
+  eval_case_count: number;
+  dev_case_count: number;
+  disjoint_verified: boolean;
+  category_counts: Record<string, number>;
+  fixture_hashes: Record<string, string>;
+}

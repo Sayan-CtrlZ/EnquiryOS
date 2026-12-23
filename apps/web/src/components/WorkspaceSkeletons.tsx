@@ -465,6 +465,32 @@ export function WorkspaceBootSkeleton({ view }: { view: ActiveWorkspaceView }) {
       </div>
     );
   }
+  if (view === "quality") {
+    return (
+      <div className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12" aria-busy="true">
+        <section className="space-y-5 border-b p-5 lg:col-span-4 lg:border-r lg:border-b-0 lg:p-8">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-52 w-full rounded-xl" />
+          <div className="space-y-2">
+            {RANGE_FOUR.map((idx) => (
+              <Skeleton key={idx} className="h-16 w-full rounded-xl" />
+            ))}
+          </div>
+        </section>
+        <section className="space-y-5 p-5 lg:col-span-8 lg:p-8">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {RANGE_FOUR.map((idx) => (
+              <Skeleton key={idx} className="h-20 w-full rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+        </section>
+      </div>
+    );
+  }
   if (view === "governance") {
     return (
       <div className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12" aria-busy="true">

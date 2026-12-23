@@ -38,6 +38,7 @@ import { OriginalMessagePanel } from "./components/OriginalMessagePanel";
 import { OverviewWorkspace } from "./components/OverviewWorkspace";
 import { PipelineWorkspace } from "./components/PipelineWorkspace";
 import { ProductsQuotesWorkspace } from "./components/ProductsQuotesWorkspace";
+import { QualityWorkspace } from "./components/QualityWorkspace";
 import { QuotePanel } from "./components/QuotePanel";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketsWorkspace } from "./components/TicketsWorkspace";
@@ -474,6 +475,7 @@ export function App() {
                   { id: "pipeline" as const, label: "Pipeline" },
                   { id: "products" as const, label: "Products & Quotes" },
                   { id: "knowledge" as const, label: "Knowledge" },
+                  { id: "quality" as const, label: "Quality & Evals" },
                   ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
                   { id: "prototype" as const, label: "Quick Prototype" },
                 ]
@@ -679,6 +681,15 @@ export function App() {
             provider={provider}
             session={session}
             onAuthInvalid={handleAuthInvalid}
+          />
+        ) : activeView === "quality" ? (
+          <QualityWorkspace
+            session={session}
+            onAuthInvalid={() => {
+              clearTenantCache();
+              setSession(null);
+              selectView("overview");
+            }}
           />
         ) : activeView === "governance" && canOpenGovernance ? (
           <GovernanceWorkspace

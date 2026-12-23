@@ -2,7 +2,7 @@
 
 > An open-source, multimodal AI platform for business enquiry intake, knowledge-grounded responses, deterministic quotation drafting, and human-approved operations.
 
-*Current status: Modules 01–08 complete and verified (tiered Redis/TTL + PostgreSQL checkpoint recovery, 4,000-token prompt budget packing & rolling conversation summaries, verified customer preference management, daily Overview/Inbox/Pipeline/Products & Quotes/Knowledge/Settings workspace with business-calendar reminders, undo-merge, CSV catalog preview/import, multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp, PostgreSQL + `pgvector` hybrid RAG, tenant RBAC & RLS, LangGraph tool workflows & `fpdf2` quote PDFs, and snapshot-bound approvals/outbox). Next: Module 09 (Evaluation & ops observability).*
+*Current status: Modules 01–09 complete and verified (`evals/` 100-case synthetic eval + disjoint 24-case dev split, retrieval/generation ablations, ops telemetry & safety release gates, `Quality & Evals` UI, tiered Redis/TTL + PostgreSQL checkpoint recovery, 4,000-token prompt budget packing & rolling conversation summaries, verified customer preference management, daily Overview/Inbox/Pipeline/Products & Quotes/Knowledge/Settings workspace with business-calendar reminders, undo-merge, CSV catalog preview/import, multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp, PostgreSQL + `pgvector` hybrid RAG, tenant RBAC & RLS, LangGraph tool workflows & `fpdf2` quote PDFs, and snapshot-bound approvals/outbox). Next: Module 10 (Fine-tuning smaller intent model).*
 
 ---
 

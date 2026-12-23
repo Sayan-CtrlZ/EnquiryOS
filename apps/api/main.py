@@ -30,6 +30,7 @@ from apps.api.quotes.schemas import CatalogProductRow
 from apps.api.routes_admin import router as admin_router
 from apps.api.routes_auth import router as auth_router
 from apps.api.routes_channels import router as channels_router
+from apps.api.routes_evals import router as evals_router
 from apps.api.routes_knowledge import router as knowledge_router
 from apps.api.routes_memory import router as memory_router
 from apps.api.routes_v1 import router as v1_router
@@ -226,6 +227,7 @@ def create_app(
     app.include_router(channels_router)
     app.include_router(workspace_router)
     app.include_router(memory_router)
+    app.include_router(evals_router)
     app.include_router(v1_router)
 
     @app.get("/health", response_model=HealthResponse)
@@ -237,7 +239,7 @@ def create_app(
         )
         return HealthResponse(
             status="ok",
-            module="08",
+            module="09",
             model_provider=cfg.model_provider,
             groq_configured=bool(cfg.groq_api_key.strip()),
             database_ready=db_ready,

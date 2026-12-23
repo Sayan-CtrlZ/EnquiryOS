@@ -48,10 +48,10 @@ _PRODUCT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 _COLOUR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bheather\s+gr[ae]y\b", re.IGNORECASE), "Heather Grey"),
-    (re.compile(r"\bblack\b", re.IGNORECASE), "Black"),
-    (re.compile(r"\bwhite\b", re.IGNORECASE), "White"),
-    (re.compile(r"\bnavy\b", re.IGNORECASE), "Navy"),
-    (re.compile(r"\bred\b", re.IGNORECASE), "Red"),
+    (re.compile(r"\b(?:black|kaal[ae]?|kala)\b", re.IGNORECASE), "Black"),
+    (re.compile(r"\b(?:white|safed)\b", re.IGNORECASE), "White"),
+    (re.compile(r"\b(?:navy|neel[ae]?)\b", re.IGNORECASE), "Navy"),
+    (re.compile(r"\b(?:red|laal)\b", re.IGNORECASE), "Red"),
     (re.compile(r"\bgr[ae]y\b", re.IGNORECASE), "Grey"),
     (re.compile(r"\bblue\b", re.IGNORECASE), "Blue"),
 )
@@ -75,7 +75,11 @@ _TOTAL_QTY_RE = re.compile(
     r"(?!(?:XS|S|M|L|XL|XXL|3XL)\b|gsm\b)[A-Za-z]",
     re.IGNORECASE,
 )
-_EXPLICIT_TOTAL_RE = re.compile(r"\btotal(?:\s+of)?\s+(\d+)\b", re.IGNORECASE)
+_EXPLICIT_TOTAL_RE = re.compile(
+    r"\btotal(?:\s+of)?\s+(\d+)\b|\b(\d+)\s+(?:pcs|nag)\b"
+    r"(?!\s*(?:XXL|3XL|XL|XS|S|M|L)\b)",
+    re.IGNORECASE,
+)
 _CORRECTION_TOTAL_RE = re.compile(
     r"\b(?:change|update|revise|make)\s+(?:the\s+)?(?:total(?:\s+quantity)?|order(?:\s+quantity)?|"
     r"quantity|qty)\s+(?:from\s+\d+\s+)?to\s+(\d+)\b|\bfrom\s+\d+\s+to\s+(\d+)\b",
