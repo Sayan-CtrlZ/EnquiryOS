@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from db.models import Organisation, OutboxMessage, Quote, Ticket, WebChatSession
+from db.models import Organisation, OutboxMessage, PilotControl, Quote, Ticket, WebChatSession
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
@@ -45,10 +45,35 @@ class OutboxService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    def _is_channel_live_ready(self, org: Organisation | None, channel: str) -> tuple[bool, str]:
+    def _is_channel_live_ready(
+        self,
+        org: Organisation | None,
+        channel: str,
+        *,
+        session: Session | None = None,
+    ) -> tuple[bool, str]:
         normalized = channel.strip().lower()
         if normalized in {"simulated_email", "simulated_whatsapp", "simulator"}:
             return True, "simulator_ready"
+
+        if org is not None and session is not None:
+            bind_postgres_tenant_context(session, org.id)
+            pilot_ctrl = session.scalar(
+                select(PilotControl).where(PilotControl.organisation_id == org.id)
+            )
+            if pilot_ctrl is not None:
+                if pilot_ctrl.kill_switch_active:
+                    return (
+                        False,
+                        "External sends halted by pilot kill switch; "
+                        "queued for manual staff delivery.",
+                    )
+                if pilot_ctrl.rollout_stage != "limited_approved_sends":
+                    return (
+                        False,
+                        f"Pilot stage '{pilot_ctrl.rollout_stage}' "
+                        "holds external sends in manual queue.",
+                    )
 
         external_enabled = self._settings.enable_external_sends or (
             org is not None and org.external_sends_enabled
@@ -99,7 +124,7 @@ class OutboxService:
             }
             return
 
-        ready, reason = self._is_channel_live_ready(org, row.channel)
+        ready, reason = self._is_channel_live_ready(org, row.channel, session=session)
         if not ready:
             row.status = "manual_queue"
             row.error_message = reason

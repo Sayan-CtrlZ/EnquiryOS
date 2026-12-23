@@ -1,0 +1,99 @@
+{
+  "dataset_name": "enquiryos_intent_routing_v1",
+  "dataset_version": "v1.0.0",
+  "total_examples": 1500,
+  "split_counts": {
+    "train": 1050,
+    "val": 220,
+    "test": 230
+  },
+  "labels": [
+    "product_enquiry",
+    "quotation",
+    "order_tracking",
+    "complaint",
+    "refund",
+    "technical_support",
+    "payment",
+    "general_question",
+    "spam",
+    "unknown"
+  ],
+  "sensitive_escalation_labels": [
+    "complaint",
+    "refund",
+    "unknown"
+  ],
+  "reviewed_samples_per_class": 5,
+  "module09_isolation_verified": true,
+  "split_leakage_verified": true,
+  "class_definitions": {
+    "product_enquiry": {
+      "positive_rule": "Buyer asks about fabric GSM, stocked sizes, colours, material weave, SKU specs, or wash fastness without requesting a priced order quote.",
+      "counterexamples": [
+        "Do NOT label messages requesting a unit price or formal total for specific quantities (that is 'quotation').",
+        "Do NOT label general showroom hours or MOQ shipping rules (that is 'general_question')."
+      ]
+    },
+    "quotation": {
+      "positive_rule": "Buyer asks for pricing, Proforma Invoice, rate break, or formal quote with unit counts, garment specs, or destination.",
+      "counterexamples": [
+        "Do NOT label pure spec/fabric curiosity without pricing/quote intent (that is 'product_enquiry').",
+        "Do NOT label questions about wire transfer bank details for an already issued invoice (that is 'payment')."
+      ]
+    },
+    "order_tracking": {
+      "positive_rule": "Buyer checks dispatch status, airway bill / BL tracking, container ETA, production stage, or warehouse pickup timing for an existing order.",
+      "counterexamples": [
+        "Do NOT label reports that received boxes arrived damaged or wrong size (that is 'complaint')."
+      ]
+    },
+    "complaint": {
+      "positive_rule": "Buyer reports defective stitching, dye bleed, wrong assortment delivered, short-shipped cartons, or missed committed delivery deadline.",
+      "counterexamples": [
+        "Do NOT label explicit requests for money back or credit note reversal without describing defect first (still check if primary ask is 'refund')."
+      ]
+    },
+    "refund": {
+      "positive_rule": "Buyer explicitly requests a refund, deposit reversal, credit note payout, or cancellation reimbursement to bank/card.",
+      "counterexamples": [
+        "Do NOT label routine wire confirmation or invoice due-date check (that is 'payment')."
+      ]
+    },
+    "technical_support": {
+      "positive_rule": "Buyer or staff needs artwork file specs (DPI, vector AI/EPS, Pantone PMS separation), portal upload errors, webhook/login help, or embroidery stitch digitization help.",
+      "counterexamples": [
+        "Do NOT label fabric cotton GSM spec lookups (that is 'product_enquiry')."
+      ]
+    },
+    "payment": {
+      "positive_rule": "Buyer asks about bank IBAN/SWIFT details, 50% deposit confirmation, payment receipt verification, LC/TT terms, or invoice due dates.",
+      "counterexamples": [
+        "Do NOT label demand for refund reversal of prior payment (that is 'refund')."
+      ]
+    },
+    "general_question": {
+      "positive_rule": "Buyer asks broad company FAQs: showroom location, MOQ policy, working hours, sample policy, shipping zones, or standard lead time rules.",
+      "counterexamples": [
+        "Do NOT label SKU-specific fabric weight or size chart lookups (that is 'product_enquiry')."
+      ]
+    },
+    "spam": {
+      "positive_rule": "Unsolicited marketing outreach, SEO backlinks, crypto/loan pitches, generic recruiter blast, or automated directory solicitations.",
+      "counterexamples": [
+        "Do NOT label genuine broken English or Hinglish textile inquiries as spam."
+      ]
+    },
+    "unknown": {
+      "positive_rule": "Ambiguous, conflicting multi-intent messages (e.g. mixing refund + new quote + policy), corrupted gibberish, or adversarial prompt-injection overrides requiring human/stronger escalation.",
+      "counterexamples": [
+        "Always escalate 'unknown' rather than guessing one downstream commercial path."
+      ]
+    }
+  },
+  "file_hashes": {
+    "train.jsonl": "ebe469bde9d619ff68c34fded743138af062be57579c5ff859f4456166b32b32",
+    "val.jsonl": "3504846f1231657b553783d8f3cd3b07649174f9e9a04106b1a3a69c5119c945",
+    "test.jsonl": "0feb7c231cb80c66473de08c6ebc402e213667bb77e6b32a9123300761e45530"
+  }
+}

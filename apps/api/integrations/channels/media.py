@@ -22,9 +22,7 @@ class MediaAttachmentService:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._store = PrivateObjectStore(
-            settings.local_storage_dir, settings.s3_bucket_name
-        )
+        self._store = PrivateObjectStore(settings.local_storage_dir, settings.s3_bucket_name)
 
     def upload_attachment(
         self,

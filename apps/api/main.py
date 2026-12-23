@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from time import perf_counter
 from typing import Any
 
 from db.seed import seed_default_workspace
@@ -31,10 +32,15 @@ from apps.api.routes_admin import router as admin_router
 from apps.api.routes_auth import router as auth_router
 from apps.api.routes_channels import router as channels_router
 from apps.api.routes_evals import router as evals_router
+from apps.api.routes_intent import router as intent_router
 from apps.api.routes_knowledge import router as knowledge_router
 from apps.api.routes_memory import router as memory_router
+from apps.api.routes_pilot import router as pilot_router
+from apps.api.routes_scalability import metrics_router
+from apps.api.routes_scalability import router as scalability_router
 from apps.api.routes_v1 import router as v1_router
 from apps.api.routes_workspace import router as workspace_router
+from apps.api.scalability.metrics import get_metrics_collector
 
 
 class HealthResponse(BaseModel):
@@ -69,7 +75,13 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     runtime_settings = settings or get_settings()
-    engine = db_engine or create_db_engine(runtime_settings.database_url)
+    engine = db_engine or create_db_engine(
+        runtime_settings.database_url,
+        pool_size=runtime_settings.db_pool_size,
+        max_overflow=runtime_settings.db_max_overflow,
+        pool_timeout=runtime_settings.db_pool_timeout_seconds,
+        use_nullpool=runtime_settings.db_use_nullpool,
+    )
     session_factory = create_session_factory(engine)
 
     def _ensure_database_ready(application: FastAPI, *, allow_seed: bool) -> bool:
@@ -126,6 +138,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=runtime_settings.cors_origins,
+        allow_origin_regex=r"^https://.*\.vercel\.app$",
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
         allow_headers=["*"],
@@ -137,10 +150,18 @@ def create_app(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        t0 = perf_counter()
         incoming_id = request.headers.get("X-Correlation-ID", "").strip()
         correlation_id = incoming_id or f"req_{uuid.uuid4().hex[:12]}"
         request.state.correlation_id = correlation_id
         response = await call_next(request)
+        elapsed_ms = (perf_counter() - t0) * 1000.0
+        get_metrics_collector().observe_http_request(
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
         response.headers["X-Correlation-ID"] = correlation_id
         return response
 
@@ -228,6 +249,10 @@ def create_app(
     app.include_router(workspace_router)
     app.include_router(memory_router)
     app.include_router(evals_router)
+    app.include_router(intent_router)
+    app.include_router(scalability_router)
+    app.include_router(pilot_router)
+    app.include_router(metrics_router)
     app.include_router(v1_router)
 
     @app.get("/health", response_model=HealthResponse)
@@ -239,7 +264,7 @@ def create_app(
         )
         return HealthResponse(
             status="ok",
-            module="09",
+            module="12",
             model_provider=cfg.model_provider,
             groq_configured=bool(cfg.groq_api_key.strip()),
             database_ready=db_ready,

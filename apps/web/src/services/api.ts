@@ -4,6 +4,7 @@ import type {
   AttachmentSummary,
   AuditEventRecord,
   AuthSessionResponse,
+  BackupRestoreDrillRecord,
   CatalogOverviewResponse,
   ChannelsStatusResponse,
   ChunkExcerptResponse,
@@ -23,18 +24,30 @@ import type {
   EvalRunSummary,
   EvalSplit,
   FixturesResponse,
+  IntentClassifyResponse,
+  IntentDatasetManifestResponse,
+  IntentExperimentDetail,
+  IntentExperimentSummary,
   HealthResponse,
   IngestMessagePayload,
   IngestMessageResponse,
   IngestionJobSummary,
+  JobStatusRecord,
   OrganisationPolicyResponse,
   OutboxMessageSummary,
   OverviewDashboardResponse,
   PersistedQuoteSummary,
+  PilotControlState,
+  PilotIssueRecord,
+  PilotReadinessReport,
   ProcessEnquiryPayload,
+  QuoteEvidenceTraceResponse,
   RecalculateEnquiryPayload,
   ReminderRecord,
   ReminderStatus,
+  RolloutStage,
+  ScalabilitySuiteDetail,
+  ScalabilitySuiteSummary,
   SearchResponse,
   SseFrameItem,
   StaffRole,
@@ -43,6 +56,7 @@ import type {
   TicketListItem,
   TicketMemorySnapshot,
   TicketPatchPayload,
+  VerifiableDeletionReport,
   WebChatMessageResponse,
   WebChatSessionResponse,
   WorkflowRunDetail,
@@ -57,9 +71,14 @@ const READ_ONLY_POST_PATHS = new Set([
   "/v1/admin/products/import/preview",
 ]);
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.toString().replace(/\/+$/, "") ||
-  "http://127.0.0.1:8000";
+const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.toString().trim();
+const API_BASE_URL = configuredApiBase
+  ? configuredApiBase === "/"
+    ? ""
+    : configuredApiBase.replace(/\/+$/, "")
+  : import.meta.env.PROD
+    ? ""
+    : "http://127.0.0.1:8000";
 
 interface ApiErrorShape {
   error?: {
@@ -709,3 +728,169 @@ export function submitEvalReview(
     body: JSON.stringify(payload),
   });
 }
+
+export function fetchIntentDatasetInfo(): Promise<IntentDatasetManifestResponse> {
+  return requestJson<IntentDatasetManifestResponse>("/v1/intent-routing/dataset-info");
+}
+
+export function fetchIntentExperiments(limit = 20): Promise<IntentExperimentSummary[]> {
+  return requestJson<IntentExperimentSummary[]>(`/v1/intent-routing/experiments?limit=${limit}`);
+}
+
+export function runIntentExperiment(payload: {
+  seed?: number;
+  train_compact_encoder?: boolean;
+  run_quantization_benchmark?: boolean;
+  run_lora_study?: boolean;
+  encoder_epochs?: number;
+  hosted_provider?: "mock" | "groq";
+  force_negative_threshold?: number | null;
+}): Promise<IntentExperimentDetail> {
+  return requestJson<IntentExperimentDetail>("/v1/intent-routing/experiments", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchIntentExperimentDetail(
+  experimentId: string,
+): Promise<IntentExperimentDetail> {
+  return requestJson<IntentExperimentDetail>(`/v1/intent-routing/experiments/${experimentId}`);
+}
+
+export function classifyIntentRoute(payload: {
+  message: string;
+  experiment_run_id?: string | null;
+}): Promise<IntentClassifyResponse> {
+  return requestJson<IntentClassifyResponse>("/v1/intent-routing/classify", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchScalabilityRuns(limit = 20): Promise<ScalabilitySuiteSummary[]> {
+  return requestJson<ScalabilitySuiteSummary[]>(`/v1/scalability/runs?limit=${limit}`);
+}
+
+export function fetchScalabilityRunDetail(runId: string): Promise<ScalabilitySuiteDetail> {
+  return requestJson<ScalabilitySuiteDetail>(`/v1/scalability/runs/${runId}`);
+}
+
+export function runScalabilitySuite(payload: {
+  concurrencies?: number[];
+  events_per_tier?: number;
+  run_optimization_ab?: boolean;
+  run_failure_drills?: boolean;
+  run_index_scale_probe?: boolean;
+  index_seed_sections?: number;
+}): Promise<ScalabilitySuiteDetail> {
+  return requestJson<ScalabilitySuiteDetail>("/v1/scalability/runs", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchScalabilityJobs(
+  status?: string,
+  limit = 50,
+): Promise<JobStatusRecord[]> {
+  const qs = status
+    ? `?status=${encodeURIComponent(status)}&limit=${limit}`
+    : `?limit=${limit}`;
+  return requestJson<JobStatusRecord[]>(`/v1/scalability/jobs${qs}`);
+}
+
+export function fetchPilotControls(): Promise<PilotControlState> {
+  return requestJson<PilotControlState>("/v1/pilot/controls");
+}
+
+export function updatePilotControls(payload: {
+  rollout_stage?: RolloutStage;
+  kill_switch_active?: boolean;
+  revert_reason?: string;
+}): Promise<PilotControlState> {
+  return requestJson<PilotControlState>("/v1/pilot/controls", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function engagePilotKillSwitch(
+  reason: string,
+  revertToManual = true,
+): Promise<PilotControlState> {
+  return requestJson<PilotControlState>("/v1/pilot/kill-switch", {
+    method: "POST",
+    body: JSON.stringify({ reason, revert_to_manual: revertToManual }),
+  });
+}
+
+export function fetchPilotReadiness(): Promise<PilotReadinessReport> {
+  return requestJson<PilotReadinessReport>("/v1/pilot/readiness");
+}
+
+export function fetchBackupDrills(): Promise<BackupRestoreDrillRecord[]> {
+  return requestJson<BackupRestoreDrillRecord[]>("/v1/pilot/backup-drills");
+}
+
+export function runBackupRestoreRehearsal(): Promise<BackupRestoreDrillRecord> {
+  return requestJson<BackupRestoreDrillRecord>("/v1/pilot/backup-restore-rehearsal", {
+    method: "POST",
+  });
+}
+
+export function recoverQuarantinedJob(jobId: string): Promise<JobStatusRecord> {
+  return requestJson<JobStatusRecord>(
+    `/v1/pilot/jobs/${encodeURIComponent(jobId)}/recover`,
+    { method: "POST" },
+  );
+}
+
+export function fetchQuoteEvidenceTrace(
+  quoteId: string,
+): Promise<QuoteEvidenceTraceResponse> {
+  return requestJson<QuoteEvidenceTraceResponse>(
+    `/v1/pilot/quotes/${encodeURIComponent(quoteId)}/trace`,
+  );
+}
+
+export function eraseTenantTarget(payload: {
+  target_type: "customer" | "document";
+  target_id: string;
+  confirm: boolean;
+}): Promise<VerifiableDeletionReport> {
+  return requestJson<VerifiableDeletionReport>("/v1/pilot/erase", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchPilotIssues(): Promise<PilotIssueRecord[]> {
+  return requestJson<PilotIssueRecord[]>("/v1/pilot/issues");
+}
+
+export function createPilotIssue(payload: {
+  issue_key: string;
+  title: string;
+  severity: "critical" | "high" | "medium" | "low";
+  category: "delivery" | "pricing" | "rag" | "isolation" | "ops" | "ux";
+  owner_name: string;
+  owner_role?: string;
+}): Promise<PilotIssueRecord> {
+  return requestJson<PilotIssueRecord>("/v1/pilot/issues", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePilotIssue(
+  issueKey: string,
+  payload: { status?: "open" | "in_progress" | "resolved"; resolution_note?: string },
+): Promise<PilotIssueRecord> {
+  return requestJson<PilotIssueRecord>(
+    `/v1/pilot/issues/${encodeURIComponent(issueKey)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+

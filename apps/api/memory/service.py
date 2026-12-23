@@ -81,11 +81,7 @@ _RELEVANCE_THRESHOLD = 0.12
 
 
 def _keywords(text: str) -> set[str]:
-    return {
-        tok.lower()
-        for tok in _TOKEN_WORD_RE.findall(text)
-        if tok.lower() not in _STOPWORDS
-    }
+    return {tok.lower() for tok in _TOKEN_WORD_RE.findall(text) if tok.lower() not in _STOPWORDS}
 
 
 def _score_relevance(query_kw: set[str], candidate_text: str) -> float:
@@ -559,9 +555,7 @@ class MemoryService:
         recent_slice = messages[-recent_verbatim_count:] if messages else []
         recent_ids = {m.id for m in recent_slice}
         older_slice = (
-            messages[:-recent_verbatim_count]
-            if len(messages) > recent_verbatim_count
-            else []
+            messages[:-recent_verbatim_count] if len(messages) > recent_verbatim_count else []
         )
 
         cited_ids: list[str] = [str(m.id) for m in recent_slice]

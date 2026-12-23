@@ -77,9 +77,7 @@ def verify_webchat_token(session: Session, raw_token: str) -> WebChatSession:
     if not cleaned:
         raise UnauthorizedError("Missing scoped web chat conversation token.")
     digest = hash_webchat_token(cleaned)
-    chat_session = session.scalar(
-        select(WebChatSession).where(WebChatSession.token_hash == digest)
-    )
+    chat_session = session.scalar(select(WebChatSession).where(WebChatSession.token_hash == digest))
     if chat_session is None:
         raise UnauthorizedError("Invalid web chat conversation token.")
     now = datetime.now(UTC)
@@ -153,8 +151,4 @@ def format_sse_frame(event: ChatStreamEvent) -> str:
         "created_at": event.created_at.isoformat(),
         **event.payload_json,
     }
-    return (
-        f"id: {event.seq}\n"
-        f"event: {event.event_type}\n"
-        f"data: {json.dumps(body)}\n\n"
-    )
+    return f"id: {event.seq}\nevent: {event.event_type}\ndata: {json.dumps(body)}\n\n"

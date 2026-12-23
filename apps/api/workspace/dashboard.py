@@ -114,13 +114,10 @@ def build_overview_dashboard(
         )
         .order_by(User.full_name)
     ).all()
-    assignees = [
-        AssigneeOption(id=u.id, full_name=u.full_name, role=m.role) for u, m in staff_rows
-    ]
+    assignees = [AssigneeOption(id=u.id, full_name=u.full_name, role=m.role) for u, m in staff_rows]
 
     customers_by_id: dict[uuid.UUID, Customer] = {
-        c.id: c
-        for c in session.scalars(select(Customer).where(Customer.organisation_id == org_id))
+        c.id: c for c in session.scalars(select(Customer).where(Customer.organisation_id == org_id))
     }
 
     reminders_by_ticket: dict[uuid.UUID, list[Reminder]] = {}
@@ -260,9 +257,7 @@ def list_customers_for_workspace(
         ).all()
     )
     t_stmt = (
-        select(Ticket)
-        .where(Ticket.organisation_id == org_id)
-        .order_by(desc(Ticket.updated_at))
+        select(Ticket).where(Ticket.organisation_id == org_id).order_by(desc(Ticket.updated_at))
     )
     if principal.role == "sales_rep":
         t_stmt = t_stmt.where(Ticket.owner_id == principal.user_id)

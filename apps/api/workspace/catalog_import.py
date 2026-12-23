@@ -49,16 +49,12 @@ def get_catalog_overview(
 
     products = list(
         session.scalars(
-            select(Product)
-            .where(Product.organisation_id == organisation_id)
-            .order_by(Product.sku)
+            select(Product).where(Product.organisation_id == organisation_id).order_by(Product.sku)
         ).all()
     )
     variants = list(
         session.scalars(
-            select(Variant)
-            .where(Variant.organisation_id == organisation_id)
-            .order_by(Variant.size)
+            select(Variant).where(Variant.organisation_id == organisation_id).order_by(Variant.size)
         ).all()
     )
     snapshots = list(
@@ -157,9 +153,7 @@ def parse_and_validate_catalog_csv(csv_content: str) -> CsvImportPreviewResponse
     normalized_headers = {h.strip().lower() for h in reader.fieldnames if h}
     missing_cols = [col for col in _REQUIRED_CSV_COLUMNS if col not in normalized_headers]
     if missing_cols:
-        raise DomainValidationError(
-            f"CSV missing required column(s): {', '.join(missing_cols)}."
-        )
+        raise DomainValidationError(f"CSV missing required column(s): {', '.join(missing_cols)}.")
 
     preview_rows: list[CsvImportPreviewRow] = []
     valid_count = 0

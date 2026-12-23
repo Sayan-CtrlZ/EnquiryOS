@@ -1,5 +1,6 @@
 # Development Roadmap — 10-Week Delivery Plan
 
+*Status: All 12 build modules (Weeks 1–10) implemented and verified (`93/93` pytest, live Supabase PG `0011_module12_pilot`). External textile supplier field validation remains tracked in `PLT-001`.*
 *Assumes ~4–6 focused hours per day by one developer (`EnquiryOS_PRD.pdf`, Reference D, Page 18). Completion criteria for every step are the module acceptance tests.*
 
 ---

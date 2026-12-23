@@ -1,0 +1,170 @@
+# EnquiryOS Multi-Container Deployment Topology (Module 11 & Reference A)
+# Separates API responsiveness from heavy media workers via isolated Celery queues.
+# Provide runtime secrets via environment / secret manager (never bake .env into images).
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: enquiryos
+      POSTGRES_USER: enquiryos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-enquiryos-local-dev-pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U enquiryos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin-change-me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://enquiryos:enquiryos-local-dev-pass@postgres:5432/enquiryos}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-20}
+      DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-30.0}
+      ORG_RATE_LIMIT_RPM: ${ORG_RATE_LIMIT_RPM:-300}
+      ORG_MAX_PENDING_JOBS: ${ORG_MAX_PENDING_JOBS:-100}
+      WORKER_MAX_RETRIES: ${WORKER_MAX_RETRIES:-3}
+      ENABLE_EXTERNAL_SENDS: ${ENABLE_EXTERNAL_SENDS:-false}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  worker-default:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.worker
+    command:
+      [
+        "celery",
+        "-A",
+        "workers.tasks:celery_app",
+        "worker",
+        "-Q",
+        "default",
+        "--loglevel=INFO",
+        "--concurrency=4",
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://enquiryos:enquiryos-local-dev-pass@postgres:5432/enquiryos}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      WORKER_MAX_RETRIES: ${WORKER_MAX_RETRIES:-3}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A workers.tasks:celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker-media:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.worker
+      args:
+        INSTALL_EXTRAS: "rag-local"
+    command:
+      [
+        "celery",
+        "-A",
+        "workers.tasks:celery_app",
+        "worker",
+        "-Q",
+        "media",
+        "--loglevel=INFO",
+        "--concurrency=2",
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://enquiryos:enquiryos-local-dev-pass@postgres:5432/enquiryos}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      WORKER_MAX_RETRIES: ${WORKER_MAX_RETRIES:-3}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A workers.tasks:celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://127.0.0.1:8000}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

@@ -45,9 +45,7 @@ class RerankerProvider:
         q_tokens = _TOKEN_RE.findall(query.lower())
         q_set = set(q_tokens)
         q_nums = {t for t in q_tokens if any(c.isdigit() for c in t)}
-        q_bigrams = {
-            f"{q_tokens[i]} {q_tokens[i + 1]}" for i in range(max(0, len(q_tokens) - 1))
-        }
+        q_bigrams = {f"{q_tokens[i]} {q_tokens[i + 1]}" for i in range(max(0, len(q_tokens) - 1))}
 
         max_rrf = max(rrf_scores) if rrf_scores and max(rrf_scores) > 0 else 1.0
         scores: list[float] = []

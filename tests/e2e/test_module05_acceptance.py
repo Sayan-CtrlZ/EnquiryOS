@@ -140,11 +140,14 @@ def test_module05_acceptance_stale_approval_reprice_and_double_click_idempotency
         v1_after = [q for q in detail_after_rate["quotes"] if q["quote_revision"] == 1][0]
         assert v1_after["is_valid"] is False
         assert v1_after["status"] == "invalidated"
-        assert client.post(
-            f"/v1/quotes/{q1['id']}/approve",
-            headers=hdr_app,
-            json={"quote_revision": 1, "decision": "approve"},
-        ).status_code == 409
+        assert (
+            client.post(
+                f"/v1/quotes/{q1['id']}/approve",
+                headers=hdr_app,
+                json={"quote_revision": 1, "decision": "approve"},
+            ).status_code
+            == 409
+        )
 
         # Step 3 (Acceptance 2): Approve v2 (USD 2,200) and double-click Send
         app2 = client.post(
@@ -175,9 +178,7 @@ def test_module05_acceptance_stale_approval_reprice_and_double_click_idempotency
         # Verify approvals table & audit_events recorded exact transitions and ZERO double-sends
         sf = create_session_factory(engine)
         with sf() as session:
-            approvals = session.scalars(
-                select(Approval).order_by(Approval.created_at)
-            ).all()
+            approvals = session.scalars(select(Approval).order_by(Approval.created_at)).all()
             decisions = [a.decision for a in approvals]
             assert decisions == ["approved", "blocked", "approved", "sent"]
             assert all(a.actor_role == "approver" for a in approvals)

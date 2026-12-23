@@ -302,9 +302,7 @@ class QuoteService:
         new_quote.ticket_revision = ticket.revision
         return new_quote
 
-    def _load_latest_outbox(
-        self, session: Session, quote_id: uuid.UUID
-    ) -> OutboxMessage | None:
+    def _load_latest_outbox(self, session: Session, quote_id: uuid.UUID) -> OutboxMessage | None:
         return session.scalar(
             select(OutboxMessage)
             .where(OutboxMessage.quote_id == quote_id)
@@ -572,16 +570,13 @@ class QuoteService:
             attachments_hash=attachments_hash,
             terms_summary=terms,
             lines=[
-                (ln.sku, ln.size, ln.quantity, ln.unit_rate, ln.rate_version)
-                for ln in quote.lines
+                (ln.sku, ln.size, ln.quantity, ln.unit_rate, ln.rate_version) for ln in quote.lines
             ],
         )
 
         if req.decision == "approve":
             if quote.status != "in_review":
-                raise DomainValidationError(
-                    f"Cannot approve quote in status '{quote.status}'."
-                )
+                raise DomainValidationError(f"Cannot approve quote in status '{quote.status}'.")
 
             # Live rate/stock verification before approving
             if quote.matched_sku and quote.lines:

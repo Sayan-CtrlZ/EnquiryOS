@@ -62,9 +62,7 @@ class Organisation(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    default_timezone: Mapped[str] = mapped_column(
-        String(64), nullable=False, default="Asia/Dubai"
-    )
+    default_timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Dubai")
     retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=365)
     external_sends_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     required_fields_json: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
@@ -181,9 +179,7 @@ class Product(Base):
     """Product family per organisation."""
 
     __tablename__ = "products"
-    __table_args__ = (
-        UniqueConstraint("organisation_id", "sku", name="uq_products_org_sku"),
-    )
+    __table_args__ = (UniqueConstraint("organisation_id", "sku", name="uq_products_org_sku"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -517,9 +513,7 @@ class WorkspaceFile(Base):
     """Tenant-isolated file metadata and protected attachment content."""
 
     __tablename__ = "workspace_files"
-    __table_args__ = (
-        Index("ix_workspace_files_org_ticket", "organisation_id", "ticket_id"),
-    )
+    __table_args__ = (Index("ix_workspace_files_org_ticket", "organisation_id", "ticket_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -577,9 +571,7 @@ class Document(Base):
     """Tenant-owned knowledge document header with versioned publication state."""
 
     __tablename__ = "documents"
-    __table_args__ = (
-        Index("ix_documents_org_type", "organisation_id", "document_type"),
-    )
+    __table_args__ = (Index("ix_documents_org_type", "organisation_id", "document_type"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -631,9 +623,7 @@ class DocumentVersion(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="queued")
     parser_backend: Mapped[str] = mapped_column(String(32), nullable=False, default="structured")
     chunk_strategy: Mapped[str] = mapped_column(String(32), nullable=False, default="fixed_400")
-    effective_from: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -660,9 +650,7 @@ class IngestionJob(Base):
     """Tracked background/synchronous ingestion job state returned by GET /v1/jobs/{id}."""
 
     __tablename__ = "ingestion_jobs"
-    __table_args__ = (
-        Index("ix_ingestion_jobs_org_status", "organisation_id", "status"),
-    )
+    __table_args__ = (Index("ix_ingestion_jobs_org_status", "organisation_id", "status"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -715,9 +703,7 @@ class DocumentChunk(Base):
     section_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     source_version: Mapped[int] = mapped_column(Integer, nullable=False)
     access_scope: Mapped[str] = mapped_column(String(32), nullable=False, default="all_staff")
-    effective_from: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     row_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -748,9 +734,7 @@ class RagAnswerCache(Base):
     """Tenant-scoped RAG response cache invalidated atomically on version publish."""
 
     __tablename__ = "rag_answer_cache"
-    __table_args__ = (
-        Index("ix_rag_cache_org_key", "organisation_id", "cache_key"),
-    )
+    __table_args__ = (Index("ix_rag_cache_org_key", "organisation_id", "cache_key"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -761,9 +745,7 @@ class RagAnswerCache(Base):
     document_version_snapshot: Mapped[str] = mapped_column(String(64), nullable=False)
     answer_payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     is_valid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    invalidated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -773,9 +755,7 @@ class Approval(Base):
     """Immutable approval, rejection, block, and send decision log bound to quote snapshot."""
 
     __tablename__ = "approvals"
-    __table_args__ = (
-        Index("ix_approvals_org_quote", "organisation_id", "quote_id"),
-    )
+    __table_args__ = (Index("ix_approvals_org_quote", "organisation_id", "quote_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -810,9 +790,7 @@ class WorkflowRun(Base):
     """LangGraph workflow run state and human-in-the-loop pause metadata."""
 
     __tablename__ = "workflow_runs"
-    __table_args__ = (
-        Index("ix_workflow_runs_org_ticket", "organisation_id", "ticket_id"),
-    )
+    __table_args__ = (Index("ix_workflow_runs_org_ticket", "organisation_id", "ticket_id"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -846,9 +824,7 @@ class WorkflowRun(Base):
     manual_task_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     open_questions_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     evidence_ids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    tool_results_json: Mapped[dict[str, Any]] = mapped_column(
-        JSON, nullable=False, default=dict
-    )
+    tool_results_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     state_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -862,9 +838,7 @@ class ToolCall(Base):
     """Typed validated tool execution record with redacted args and latency."""
 
     __tablename__ = "tool_calls"
-    __table_args__ = (
-        Index("ix_tool_calls_run", "workflow_run_id"),
-    )
+    __table_args__ = (Index("ix_tool_calls_run", "workflow_run_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -891,9 +865,7 @@ class Checkpoint(Base):
     """Durable workflow execution checkpoint per coordinator step."""
 
     __tablename__ = "checkpoints"
-    __table_args__ = (
-        Index("ix_checkpoints_run_step", "workflow_run_id", "step_index"),
-    )
+    __table_args__ = (Index("ix_checkpoints_run_step", "workflow_run_id", "step_index"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -964,9 +936,7 @@ class Attachment(Base):
     confirmed_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    confirmed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -976,9 +946,7 @@ class WebChatSession(Base):
     """Scoped buyer website chat session backed by SHA-256 hashed conversation token."""
 
     __tablename__ = "web_chat_sessions"
-    __table_args__ = (
-        Index("ix_web_chat_sessions_org", "organisation_id", "thread_reference"),
-    )
+    __table_args__ = (Index("ix_web_chat_sessions_org", "organisation_id", "thread_reference"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -1032,9 +1000,7 @@ class OutboxMessage(Base):
 
     __tablename__ = "outbox"
     __table_args__ = (
-        UniqueConstraint(
-            "organisation_id", "idempotency_key", name="uq_outbox_org_idempotency"
-        ),
+        UniqueConstraint("organisation_id", "idempotency_key", name="uq_outbox_org_idempotency"),
         Index("ix_outbox_org_status", "organisation_id", "status"),
         Index("ix_outbox_ticket", "ticket_id"),
     )
@@ -1061,9 +1027,7 @@ class OutboxMessage(Base):
     provider_response: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    reconciled_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -1176,9 +1140,7 @@ class ConversationSummary(Base):
     first_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     last_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     cited_message_ids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    confirmed_facts_json: Mapped[dict[str, Any]] = mapped_column(
-        JSON, nullable=False, default=dict
-    )
+    confirmed_facts_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     superseded_facts_json: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, nullable=False, default=list
     )
@@ -1197,9 +1159,7 @@ class EvalRun(Base):
     """Persisted Module 09 evaluation run, ablations, ops telemetry & release gate."""
 
     __tablename__ = "eval_runs"
-    __table_args__ = (
-        Index("ix_eval_runs_org_created", "organisation_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_eval_runs_org_created", "organisation_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -1211,15 +1171,11 @@ class EvalRun(Base):
     dataset_name: Mapped[str] = mapped_column(String(120), nullable=False)
     dataset_version: Mapped[str] = mapped_column(String(64), nullable=False)
     dataset_split: Mapped[str] = mapped_column(String(24), nullable=False, default="eval")
-    fixture_hashes_json: Mapped[dict[str, str]] = mapped_column(
-        JSON, nullable=False, default=dict
-    )
+    fixture_hashes_json: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
     commit_sha: Mapped[str] = mapped_column(String(64), nullable=False, default="unknown")
     model_version: Mapped[str] = mapped_column(String(120), nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
-    retrieval_mode: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="hybrid_rerank"
-    )
+    retrieval_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="hybrid_rerank")
     generation_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="grounded")
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="completed")
     deployment_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -1237,9 +1193,7 @@ class EvalRun(Base):
     passed_cases: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     scores_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     ops_metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    failures_json: Mapped[list[dict[str, Any]]] = mapped_column(
-        JSON, nullable=False, default=list
-    )
+    failures_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     ablation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -1250,9 +1204,7 @@ class EvalHumanReview(Base):
     """Human adjudication record for disputed evaluation claims or failures."""
 
     __tablename__ = "eval_human_reviews"
-    __table_args__ = (
-        Index("ix_eval_reviews_org_run", "organisation_id", "eval_run_id"),
-    )
+    __table_args__ = (Index("ix_eval_reviews_org_run", "organisation_id", "eval_run_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = mapped_column(
@@ -1267,6 +1219,232 @@ class EvalHumanReview(Base):
     )
     verdict: Mapped[str] = mapped_column(String(48), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntentExperimentRun(Base):
+    """Persisted Module 10 intent classification experiment, comparison & routing decision."""
+
+    __tablename__ = "intent_experiment_runs"
+    __table_args__ = (Index("ix_intent_experiments_org_created", "organisation_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    dataset_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    dataset_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    dataset_hashes_json: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
+    seed: Mapped[int] = mapped_column(Integer, nullable=False, default=42)
+    device: Mapped[str] = mapped_column(String(64), nullable=False, default="cpu")
+    frozen_threshold: Mapped[Decimal] = mapped_column(
+        Numeric(5, 4), nullable=False, default=Decimal("0.7500")
+    )
+    selected_model: Mapped[str] = mapped_column(String(64), nullable=False)
+    negative_result: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    decision: Mapped[str] = mapped_column(String(64), nullable=False)
+    summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntentRoutingLog(Base):
+    """Privacy-preserving routing telemetry record (never sets prices or approvals)."""
+
+    __tablename__ = "intent_routing_logs"
+    __table_args__ = (Index("ix_intent_routing_org_created", "organisation_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    experiment_run_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("intent_experiment_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True
+    )
+    message_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    predicted_intent: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence: Mapped[Decimal] = mapped_column(Numeric(6, 5), nullable=False)
+    routed_tier: Mapped[str] = mapped_column(String(40), nullable=False)
+    escalated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    escalation_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    latency_ms: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class JobExecution(Base):
+    """Durable background/async job tracker (completed, pending, retrying, or failed)."""
+
+    __tablename__ = "job_executions"
+    __table_args__ = (
+        Index("ix_job_executions_org_job", "organisation_id", "job_id"),
+        Index("ix_job_executions_org_status", "organisation_id", "status"),
+        UniqueConstraint(
+            "organisation_id",
+            "idempotency_key",
+            name="uq_job_executions_org_idemp",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    job_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True
+    )
+    correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    queue_name: Mapped[str] = mapped_column(String(32), nullable=False, default="default")
+    task_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    last_backoff_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    ack_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    first_output_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class ScalabilityRun(Base):
+    """Persisted Module 11 load test, optimization A/B, failure drill, and index scale run."""
+
+    __tablename__ = "scalability_runs"
+    __table_args__ = (Index("ix_scalability_runs_org_created", "organisation_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    run_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    hardware: Mapped[str] = mapped_column(String(200), nullable=False)
+    provider_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="mock")
+    total_events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_sends: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    p50_ms: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0"))
+    p95_ms: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0"))
+    p99_ms: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0"))
+    report_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class PilotControl(Base):
+    """Tenant rollout stage, instant external-send kill switch & approved data governance."""
+
+    __tablename__ = "pilot_controls"
+    __table_args__ = (UniqueConstraint("organisation_id", name="uq_pilot_controls_org"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    rollout_stage: Mapped[str] = mapped_column(String(32), nullable=False, default="shadow")
+    kill_switch_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    revert_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_reverted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    retention_policy_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    approved_providers_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class PilotIssue(Base):
+    """Tracked unresolved pilot issues with mandatory named owner & manual-revert flag."""
+
+    __tablename__ = "pilot_issues"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "issue_key", name="uq_pilot_issues_org_key"),
+        Index("ix_pilot_issues_org_status", "organisation_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    issue_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False, default="medium")
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="ops")
+    owner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    owner_role: Mapped[str] = mapped_column(String(64), nullable=False, default="ops_owner")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open")
+    trigger_revert: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class BackupRestoreDrill(Base):
+    """Recorded isolated backup restoration rehearsal proving ticket, quote & audit integrity."""
+
+    __tablename__ = "backup_restore_drills"
+    __table_args__ = (
+        Index("ix_backup_restore_drills_org_created", "organisation_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
+    )
+    drill_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_environment: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="isolated_staging"
+    )
+    tickets_verified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    messages_verified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    quotes_verified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    audit_events_verified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checksum_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    executed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

@@ -158,9 +158,7 @@ def revoke_all_user_sessions(session: Session, user_id: uuid.UUID) -> int:
 def require_roles(principal: AuthPrincipal, allowed_roles: set[str]) -> None:
     """Raise ForbiddenError if caller role is outside the permitted set."""
     if principal.role not in allowed_roles:
-        raise ForbiddenError(
-            f"Role '{principal.role}' is not permitted to perform this action."
-        )
+        raise ForbiddenError(f"Role '{principal.role}' is not permitted to perform this action.")
 
 
 def require_quote_approver(principal: AuthPrincipal) -> None:

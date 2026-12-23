@@ -8,7 +8,6 @@ dependencies = [
     "alembic>=1.14.0",
     "celery>=5.4.0",
     "fastapi>=0.115.0",
-    "faster-whisper>=1.1.0",
     "fpdf2>=2.8.0",
     "groq>=1.0.0",
     "langgraph>=1.0.0",
@@ -22,19 +21,30 @@ dependencies = [
     "python-multipart>=0.0.20",
     "rank-bm25>=0.2.2",
     "redis>=5.2.0",
+    "scikit-learn>=1.10.0",
     "sqlalchemy>=2.0.36",
     "tzdata>=2025.1",
     "uvicorn[standard]>=0.34.0",
 ]
 
 [project.optional-dependencies]
+media-local = [
+    "faster-whisper>=1.1.0",
+]
 rag-local = [
     "docling>=2.0.0",
     "sentence-transformers>=3.0.0",
 ]
+ml-tuning = [
+    "accelerate>=1.1.0",
+    "peft>=0.13.0",
+    "torch>=2.5.0",
+    "transformers>=4.46.0",
+]
 
 [dependency-groups]
 dev = [
+    "faster-whisper>=1.1.0",
     "httpx>=0.28.0",
     "mypy>=1.14.0",
     "pytest>=8.3.0",
@@ -58,7 +68,7 @@ asyncio_default_fixture_loop_scope = "function"
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["apps", "db", "workers", "tests"]
+src = ["api", "apps", "db", "workers", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "SIM"]
@@ -71,5 +81,5 @@ warn_unused_configs = true
 exclude = ["apps/web"]
 
 [[tool.mypy.overrides]]
-module = ["faster_whisper.*", "celery.*"]
+module = ["faster_whisper.*", "celery.*", "sklearn.*", "transformers.*", "peft.*", "accelerate.*", "joblib.*", "psutil.*"]
 ignore_missing_imports = true

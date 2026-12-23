@@ -7,6 +7,9 @@ export type ActiveWorkspaceView =
   | "products"
   | "knowledge"
   | "quality"
+  | "intent"
+  | "scale"
+  | "pilot"
   | "governance"
   | "prototype";
 
@@ -66,6 +69,9 @@ const VALID_VIEWS = new Set<ActiveWorkspaceView>([
   "products",
   "knowledge",
   "quality",
+  "intent",
+  "scale",
+  "pilot",
   "governance",
   "prototype",
 ]);

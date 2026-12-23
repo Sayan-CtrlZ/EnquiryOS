@@ -122,9 +122,7 @@ def test_module02_acceptance_dedup_restart_and_500_to_600_correction(tmp_path: P
             for fh in detail_after["field_history"]
             if fh["field_name"] == "requested_total_units"
         ]
-        assert any(
-            fh["old_value"] == 500 and fh["new_value"] == 600 for fh in qty_changes
-        )
+        assert any(fh["old_value"] == 500 and fh["new_value"] == 600 for fh in qty_changes)
 
         # Verify prior quote is invalidated
         assert detail_after["active_quote"] is None

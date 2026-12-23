@@ -268,8 +268,7 @@ def run_enquiry_workflow(
                 "policy_status": search_res.status,
                 "policy_answer": search_res.answer[:300],
                 "manual_task_reason": (
-                    search_res.needs_review_reason
-                    or "Policy answer ready for staff review."
+                    search_res.needs_review_reason or "Policy answer ready for staff review."
                 ),
                 "notes": notes,
             }
@@ -372,9 +371,7 @@ def run_enquiry_workflow(
                 "currency": calc.currency,
                 "has_stock_shortfall": calc.has_stock_shortfall,
             }
-            notes.append(
-                f"Calculated {calc.currency} {calc.goods_subtotal:.2f} for {sku}"
-            )
+            notes.append(f"Calculated {calc.currency} {calc.goods_subtotal:.2f} for {sku}")
             status_val = "paused_review" if calc.has_stock_shortfall else "completed"
             manual_reason = (
                 "Stock shortfall detected; inspect available alternatives before quoting."
@@ -511,9 +508,7 @@ def to_workflow_detail(
 ) -> WorkflowRunDetail:
     """Serialize a WorkflowRun along with its ToolCall, Checkpoint, and Redis progress."""
     calls = session.scalars(
-        select(ToolCall)
-        .where(ToolCall.workflow_run_id == run.id)
-        .order_by(ToolCall.created_at)
+        select(ToolCall).where(ToolCall.workflow_run_id == run.id).order_by(ToolCall.created_at)
     ).all()
     cps = session.scalars(
         select(Checkpoint)

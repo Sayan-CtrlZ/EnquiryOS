@@ -2,7 +2,7 @@
 
 > An open-source, multimodal AI platform for business enquiry intake, knowledge-grounded responses, deterministic quotation drafting, and human-approved operations.
 
-*Current status: Modules 01–09 complete and verified (`evals/` 100-case synthetic eval + disjoint 24-case dev split, retrieval/generation ablations, ops telemetry & safety release gates, `Quality & Evals` UI, tiered Redis/TTL + PostgreSQL checkpoint recovery, 4,000-token prompt budget packing & rolling conversation summaries, verified customer preference management, daily Overview/Inbox/Pipeline/Products & Quotes/Knowledge/Settings workspace with business-calendar reminders, undo-merge, CSV catalog preview/import, multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp, PostgreSQL + `pgvector` hybrid RAG, tenant RBAC & RLS, LangGraph tool workflows & `fpdf2` quote PDFs, and snapshot-bound approvals/outbox). Next: Module 10 (Fine-tuning smaller intent model).*
+*Current status: Modules 01–12 complete and verified (`pilot/` rollout stage gates, instant external-send kill switch, DLQ recovery, quote evidence tracer, verifiable erasure, isolated backup restore verification, GitHub Actions CI/CD, Prometheus alerts, HTTPS reference config, Model Card, Pilot Runbook & `Pilot & Ops` UI; `scalability/` staged 1/10/50 load & 5-drill recovery suite; `intent_routing/` 10-class `1,500`-example dataset & benchmarks; `evals/` 100-case synthetic eval & safety gates; tiered Redis/PG memory & checkpoint recovery; multimodal intake across WebChat SSE/Gmail/Whisper/WhatsApp; PostgreSQL + `pgvector` hybrid RAG; tenant RBAC & RLS; LangGraph tool workflows & `fpdf2` quote PDFs; and snapshot-bound approvals/outbox).*
 
 ---
 
@@ -42,48 +42,70 @@ Businesses—starting with **textile and apparel exporters**—receive customer 
 
 ---
 
-## Planned Repository Layout
+## Repository Layout
 
-As implementation starts (Module 01 onward), application code will follow [Reference A](docs/ARCHITECTURE.md#planned-repository-layout):
+All application modules, migrations, evaluation datasets, deployment specs, and tests follow [Reference A](docs/ARCHITECTURE.md):
 
+- `api/` — Vercel Python 3.12 ASGI serverless entrypoint (`api/index.py`)
 - `apps/web` — React, TypeScript, Vite, shadcn/ui frontend
-- `apps/api` — FastAPI application (`enquiries`, `knowledge`, `workflow`, `quotes`, `integrations`)
-- `workers` — Celery worker entry points
-- `db` — SQLAlchemy models and versioned migrations
+- `apps/api` — FastAPI application (`auth`, `enquiries`, `knowledge`, `workflow`, `quotes`, `integrations`, `workspace`, `memory`, `evals`, `intent_routing`, `scalability`, `pilot`)
+- `workers` — Celery worker entry points (`default` and `media` queues)
+- `db` — SQLAlchemy models and versioned Alembic migrations (`0001`–`0011`)
 - `fixtures` — Synthetic products, rates, and labelled sample enquiries
-- `evals` — Versioned evaluation datasets, runners, and benchmark reports
-- `tests` — `unit/`, `integration/`, and `e2e/` test suites
-- `infra` — Docker Compose, deployment configs, observability stacks
-- `docs` — Architecture, engineering specs, modules, decisions, and experiment logs
+- `evals` — Versioned evaluation datasets, runners, 10-class intent corpus, and benchmark reports
+- `tests` — `unit/`, `integration/`, and `e2e/` automated test suites (`93` passing tests)
+- `infra` — Dockerfiles, Docker Compose topology, Prometheus alert rules, HTTPS Nginx config
+- `docs` — Architecture, engineering specs, modules, ADRs, runbooks, model card, and benchmark logs
 
 ---
 
-## Quickstart (Modules 01–08)
+## Quickstart (Local Demo, Docker & Vercel Cloud)
 
 ```powershell
-# 1. Configure local environment (never commit .env)
+# 1. Configure local environment (never commit .env; external sends disabled by default)
 Copy-Item .env.example .env
 
-# 2. Install backend dependencies, migrate PostgreSQL, and start FastAPI
-uv sync
+# Option A — Local development (uv + npm)
+uv sync --all-groups --extra ml-tuning
 uv run alembic upgrade head
 uv run uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
 
-# 3. In a second terminal, install and start the React workspace UI
+# In a second terminal:
 cd apps\web
 npm install
 npm run dev
 
+# Option B — Reproducible Docker stack (Postgres + pgvector, Redis, MinIO, API, Workers, Web)
+docker compose -f infra/docker-compose.yml up --build -d
+
+# Option C — Single-project Vercel + Supabase Cloud Deploy (Frontend CDN + Python Fluid Compute)
+# 1. Import Sayan-CtrlZ/EnquiryOS in Vercel (Root Directory: ./ — configured via vercel.json & api/index.py).
+# 2. Set Vercel Env Vars: APP_ENV=production, DATABASE_URL=<Supabase Pooler URI>, AUTH_SECRET_KEY=<secret>,
+#    MODEL_PROVIDER=mock (or groq + GROQ_API_KEY), ENABLE_EXTERNAL_SENDS=false, CELERY_TASK_ALWAYS_EAGER=true.
+# 3. Supabase PostgreSQL is migrated via `uv run alembic upgrade head` (`0011_module12_pilot`).
+
+# Seeded Demo Staff Accounts (synthetic local/dev fixture credentials only):
+#   Admin:    admin@enquiryos.local / enquiryos-dev-pass
+#   Approver: lead@enquiryos.local  / enquiryos-dev-pass
+#   SalesRep: rep@enquiryos.local   / enquiryos-dev-pass
+
 # 4. Run full verification checks
-uv run ruff check apps db workers tests
-uv run mypy apps db workers tests
-uvx pyrefly check apps db workers tests --python-interpreter-path .venv\Scripts\python.exe
-uv run pytest -q
+uv run ruff check api apps db workers tests
+uv run mypy api apps db workers tests
+uvx pyrefly check api apps db workers tests --python-interpreter-path .venv\Scripts\python.exe
+uv run pytest
 cd apps\web
 npm run typecheck
 npm run lint
 npm run build
 ```
+
+## Public Release Evidence
+
+- **System Architecture & Containers:** [Architecture](docs/ARCHITECTURE.md) · [Docker Compose Stack](infra/docker-compose.yml) · [CI/CD Workflow](.github/workflows/ci-cd.yml)
+- **Synthetic Example Datasets:** [Product Catalog CSV](fixtures/products.csv) · [Labelled Enquiries](fixtures/enquiries.json) · [100-Case Eval Suite](evals/suite_v1.json) · [1,500-Sample Intent Corpus](evals/intent_v1/)
+- **Evaluation, Cost & Failure Reports:** [Benchmarks](docs/experiments/BENCHMARKS.md) · [Model Comparison](docs/experiments/MODEL_COMPARISON.md) · [Cost Analysis](docs/experiments/COST_ANALYSIS.md) · [Failure Post-Mortems](docs/experiments/FAILURE_ANALYSIS.md)
+- **Pilot Governance & Model Card:** [Model & System Card](docs/ai/MODEL_CARD.md) · [Pilot Runbook & Limitations](docs/PILOT_RUNBOOK.md) · [Supplier Validation & Voice-to-Quote Demo Guide](docs/experiments/PILOT_VALIDATION.md)
 
 ---
 

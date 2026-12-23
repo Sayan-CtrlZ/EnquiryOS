@@ -100,9 +100,7 @@ class EnquiryPrototypeService:
 
         provider_name = request.provider or self._settings.model_provider
         fallback_model_id = (
-            self._settings.groq_model
-            if provider_name == "groq"
-            else "mock-textile-extractor-v1"
+            self._settings.groq_model if provider_name == "groq" else "mock-textile-extractor-v1"
         )
 
         try:

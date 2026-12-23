@@ -62,9 +62,13 @@ class PackedPromptBundle:
         """Render the 3 data slots (state, messages, evidence) into one bounded prompt."""
         sections: list[str] = []
         if self.state_text:
-            sections.append(f"<confirmed_ticket_state>\n{self.state_text}\n</confirmed_ticket_state>")
+            sections.append(
+                f"<confirmed_ticket_state>\n{self.state_text}\n</confirmed_ticket_state>"
+            )
         if self.messages_text:
-            sections.append(f"<conversation_context>\n{self.messages_text}\n</conversation_context>")
+            sections.append(
+                f"<conversation_context>\n{self.messages_text}\n</conversation_context>"
+            )
         if self.evidence_text:
             sections.append(f"<verified_evidence>\n{self.evidence_text}\n</verified_evidence>")
         return "\n\n".join(sections)

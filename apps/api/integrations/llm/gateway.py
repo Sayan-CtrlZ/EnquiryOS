@@ -85,9 +85,7 @@ _CORRECTION_TOTAL_RE = re.compile(
     r"quantity|qty)\s+(?:from\s+\d+\s+)?to\s+(\d+)\b|\bfrom\s+\d+\s+to\s+(\d+)\b",
     re.IGNORECASE,
 )
-_AMBIGUOUS_QTY_RE = re.compile(
-    r"\b(?:maybe|around|either)\s+(\d+)\s+or\s+(\d+)\b", re.IGNORECASE
-)
+_AMBIGUOUS_QTY_RE = re.compile(r"\b(?:maybe|around|either)\s+(\d+)\s+or\s+(\d+)\b", re.IGNORECASE)
 _PRINTING_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"\b((?:screen|dtf|digital)\s+print(?:ing)?(?:\s+on\s+(?:chest|front|back|sleeve))?)\b",
@@ -147,9 +145,7 @@ def _extract_single_text(
     gsm: int | None = None
     ambiguous_gsm = _AMBIGUOUS_GSM_RE.search(text)
     if ambiguous_gsm:
-        warnings.append(
-            f"Ambiguous GSM range '{ambiguous_gsm.group(0)}' detected; left gsm null."
-        )
+        warnings.append(f"Ambiguous GSM range '{ambiguous_gsm.group(0)}' detected; left gsm null.")
         evidence.append(EvidenceSpan(field_name="gsm", quote=ambiguous_gsm.group(0), source=source))
     else:
         gsm_match = _GSM_RE.search(text)
@@ -257,9 +253,7 @@ def _merge_fields_and_evidence(
 ) -> tuple[ExtractedEnquiryFields, list[EvidenceSpan]]:
     """Merge follow-up updates onto prior fields, preferring explicit follow-up values."""
     merged_data: dict[str, Any] = prior_fields.model_dump()
-    evidence_by_field: dict[str, EvidenceSpan] = {
-        span.field_name: span for span in prior_evidence
-    }
+    evidence_by_field: dict[str, EvidenceSpan] = {span.field_name: span for span in prior_evidence}
 
     for field_name, new_value in current_fields.model_dump().items():
         if new_value is not None:
@@ -300,8 +294,7 @@ def _make_strict_json_schema(schema_node: dict[str, Any]) -> dict[str, Any]:
     node = dict(schema_node)
     if "$defs" in node and isinstance(node["$defs"], dict):
         node["$defs"] = {
-            name: _make_strict_json_schema(def_schema)
-            for name, def_schema in node["$defs"].items()
+            name: _make_strict_json_schema(def_schema) for name, def_schema in node["$defs"].items()
         }
     if node.get("type") == "object" and isinstance(node.get("properties"), dict):
         properties = {
@@ -315,8 +308,7 @@ def _make_strict_json_schema(schema_node: dict[str, Any]) -> dict[str, Any]:
         node["items"] = _make_strict_json_schema(node["items"])
     if "anyOf" in node and isinstance(node["anyOf"], list):
         node["anyOf"] = [
-            _make_strict_json_schema(sub) if isinstance(sub, dict) else sub
-            for sub in node["anyOf"]
+            _make_strict_json_schema(sub) if isinstance(sub, dict) else sub for sub in node["anyOf"]
         ]
     return node
 
@@ -437,9 +429,10 @@ class GroqExtractionAdapter:
                 completion = self._call_groq(user_prompt, json_schema_format)
             except APIError as api_exc:
                 # Fall back to json_object only if the configured Groq model rejects json_schema.
-                if "response_format" in str(api_exc).lower() or "json_schema" in str(
-                    api_exc
-                ).lower():
+                if (
+                    "response_format" in str(api_exc).lower()
+                    or "json_schema" in str(api_exc).lower()
+                ):
                     completion = self._call_groq(user_prompt, {"type": "json_object"})
                 else:
                     raise

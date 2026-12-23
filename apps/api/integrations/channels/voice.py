@@ -229,9 +229,7 @@ def transcribe_audio_attachment(
                 "plain, delivered to Dubai before 15 January 2027."
             )
         lang = classify_spoken_language(text, whisper_language=mock_language)
-        segments = [
-            TranscriptSegment(start_sec=0.0, end_sec=3.8, text=text, confidence=0.94)
-        ]
+        segments = [TranscriptSegment(start_sec=0.0, end_sec=3.8, text=text, confidence=0.94)]
         uncertain = detect_uncertain_numbers(text, segments)
         return VoiceTranscriptionResult(
             status="completed",

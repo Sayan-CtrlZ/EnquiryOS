@@ -45,12 +45,10 @@ def test_all_12_labelled_fixtures_match_expectations_offline() -> None:
         assert result.fields.colour == expected_fields["colour"], case["id"]
         assert result.fields.material == expected_fields["material"], case["id"]
         assert result.fields.gsm == expected_fields["gsm"], case["id"]
-        assert (
-            result.fields.requested_total_units == expected_fields["requested_total_units"]
-        ), case["id"]
-        assert (
-            result.fields.quantities_by_size == expected_fields["quantities_by_size"]
-        ), case["id"]
+        assert result.fields.requested_total_units == expected_fields["requested_total_units"], (
+            case["id"]
+        )
+        assert result.fields.quantities_by_size == expected_fields["quantities_by_size"], case["id"]
         assert result.fields.printing_choice == expected_fields["printing_choice"], case["id"]
         assert result.fields.destination == expected_fields["destination"], case["id"]
 

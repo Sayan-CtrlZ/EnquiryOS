@@ -59,8 +59,7 @@ def test_cross_channel_match_suggests_without_auto_merging(tmp_path: Path) -> No
                 "thread_reference": "thread-email-2",
                 "sender_name": "Rashid Khan",
                 "text": (
-                    "Need 200 white cotton T-shirts, 180 GSM, "
-                    "to Sharjah before 28 January 2027"
+                    "Need 200 white cotton T-shirts, 180 GSM, to Sharjah before 28 January 2027"
                 ),
             },
         )
@@ -169,9 +168,7 @@ def test_closed_ticket_reply_triggers_reopen_prompt_and_ambiguous_edit(
         after_ambig = client.get(f"/v1/tickets/{ticket_id}").json()
         assert after_ambig["fields"]["requested_total_units"] == 500
         assert after_ambig["stage"] == "clarifying"
-        assert any(
-            fh["confirmation_status"] == "ambiguous" for fh in after_ambig["field_history"]
-        )
+        assert any(fh["confirmation_status"] == "ambiguous" for fh in after_ambig["field_history"])
 
         closed = client.patch(
             f"/v1/tickets/{ticket_id}",

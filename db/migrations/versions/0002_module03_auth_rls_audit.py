@@ -239,9 +239,7 @@ def upgrade() -> None:
     ).fetchall()
     for user_id, org_id, role, is_active, created_at in existing_users:
         existing_mem = conn.execute(
-            sa.text(
-                "SELECT id FROM memberships WHERE user_id = :uid AND organisation_id = :oid"
-            ),
+            sa.text("SELECT id FROM memberships WHERE user_id = :uid AND organisation_id = :oid"),
             {"uid": user_id, "oid": org_id},
         ).fetchone()
         if existing_mem is None:

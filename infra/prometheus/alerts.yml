@@ -1,0 +1,48 @@
+# EnquiryOS Prometheus Alerting Rules (Module 11 & 12 Operational Safeguards)
+groups:
+  - name: enquiryos_pilot_alerts
+    rules:
+      - alert: EnquiryOSQueueBacklogHigh
+        expr: sum(enquiryos_job_executions_by_status{status=~"pending|running|retrying"}) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EnquiryOS worker queue backlog exceeds 50 jobs"
+          description: "Pending/retrying job backlog has stayed above 50 for 5 minutes."
+
+      - alert: EnquiryOSQuarantinedDLQJobs
+        expr: sum(enquiryos_job_executions_by_status{status="failed"}) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EnquiryOS quarantined failed jobs require pilot recovery"
+          description: "One or more async jobs exhausted 3 retries and entered DLQ quarantine."
+
+      - alert: EnquiryOSOutboxDeliveryFailureOrTimeout
+        expr: sum(enquiryos_outbox_messages_by_status{status=~"failed|unknown_reconcile"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Uncertain or failed external outbox delivery detected"
+          description: "Engage kill switch and reconcile outbox state before retrying delivery."
+
+      - alert: EnquiryOSOrgQuotaOrSpendSpike
+        expr: increase(enquiryos_org_quota_rejections_total[15m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Organisation quota rejections / request burst anomaly"
+          description: "Per-org 429 rate/backpressure limit triggered over 10 times in 15m."
+
+      - alert: EnquiryOSHighAPILatencyP95
+        expr: histogram_quantile(0.95, sum(rate(enquiryos_http_request_duration_ms_bucket[5m])) by (le)) > 1500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API HTTP p95 latency exceeded 1.5s"
+          description: "Check DB pool exhaustion, slow RAG queries, or hosted LLM timeout rate."

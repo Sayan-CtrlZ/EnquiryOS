@@ -41,8 +41,14 @@
 - `attachments` — Media/PDF metadata pointing to private S3 object keys, checksums, OCR/transcription status, and sample metadata (`sample_id`, `location`, `staff_notes`).
 
 ### Execution, Outbox & Audit
-- `workflow_runs`, `tool_calls`, `checkpoints` — Correlation ID, typed state snapshots, latency, token usage, retry counts, error categories.
-- `outbox` — Transactional delivery/job dispatch queue with `idempotency_key`, `recipient`, `channel`, `status`, `provider_response`, `attempts`.
-- `reminders` — Scheduled follow-up jobs tied to `ticket_id`, business calendar due time, and pause/cancel state.
+- `workflow_runs`, `tool_calls`, `checkpoints` — Correlation ID, typed state snapshots, latency, token usage, retry counts, error categories, checkpoint phase, and resume provenance.
+- `outbox` — Transactional delivery/job dispatch queue with `idempotency_key`, `recipient`, `channel`, `status`, `provider_response`, `attempts`, and reconciliation timestamps.
+- `reminders` — Scheduled follow-up jobs tied to `ticket_id`, business calendar due time, and auto-cancel state.
+- `customer_preferences`, `conversation_summaries` — Verified buyer preferences and bounded rolling ticket summaries under 4,000-token context limits.
 - `audit_events` — Restricted append-only log of access changes, field edits, document publications, model actions, approvals, and delivery attempts (redacted diffs; no secrets or raw conversation dumps).
-- `eval_runs` — Dataset version, commit SHA, configuration, aggregate scores, and redacted failure references.
+- `eval_runs`, `eval_human_reviews` — Dataset version/hashes, commit SHA, configuration, aggregate scores, redacted failures, and human release sign-offs.
+- `intent_experiment_runs`, `intent_routing_logs` — Intent classification benchmarks, frozen thresholds, fallback rates, and `route_only` inference logs.
+- `job_executions`, `scalability_runs` — Persistent async job states (`pending`/`running`/`retrying`/`completed`/`failed`), DLQ failure reasons, staged `1/10/50` load results, optimization A/B, and recovery drill evidence.
+- `pilot_controls`, `pilot_issues`, `backup_restore_drills` — Rollout stage (`shadow`/`draft_only`/`limited_approved_sends`/`manual_revert`), instant kill-switch state, retention/provider governance, named-owner pilot issues, and verified restore rehearsals.
+
+All tenant tables enforce PostgreSQL Row-Level Security (`app.current_organisation_id`) via `0002` through `0011` Alembic migrations. Serverless runtimes (Vercel Functions with `VERCEL=1` / `DB_USE_NULLPOOL=true`) connect through the Supabase pooler using `NullPool`, while persistent API/worker containers use `QueuePool` (`pool_size=10`, `max_overflow=20`, `pool_timeout=30.0`).

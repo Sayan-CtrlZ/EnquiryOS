@@ -47,9 +47,7 @@ def upgrade() -> None:
         )
         batch_op.add_column(sa.Column("quote_id", sa.Uuid(), nullable=True))
         batch_op.add_column(sa.Column("pending_outbox_id", sa.Uuid(), nullable=True))
-        batch_op.add_column(
-            sa.Column("resumed_from_checkpoint_id", sa.Uuid(), nullable=True)
-        )
+        batch_op.add_column(sa.Column("resumed_from_checkpoint_id", sa.Uuid(), nullable=True))
         batch_op.add_column(sa.Column("open_questions_json", sa.JSON(), nullable=True))
         batch_op.add_column(sa.Column("evidence_ids_json", sa.JSON(), nullable=True))
         batch_op.add_column(sa.Column("tool_results_json", sa.JSON(), nullable=True))

@@ -25,7 +25,11 @@ from apps.api.auth.audit import record_audit_event
 from apps.api.auth.context import AuthPrincipal, bind_postgres_tenant_context
 from apps.api.config import Settings
 from apps.api.enquiries.errors import DomainValidationError, ForbiddenError, NotFoundError
-from apps.api.knowledge.embedder import EmbeddingProvider, build_embedder
+from apps.api.knowledge.embedder import (
+    CachedEmbeddingProvider,
+    EmbeddingProvider,
+    build_embedder,
+)
 from apps.api.knowledge.parser import ChunkStrategy, parse_and_chunk_document
 from apps.api.knowledge.reranker import RerankerProvider, build_reranker
 from apps.api.knowledge.schemas import (
@@ -161,10 +165,7 @@ def _build_grounded_fallback_answer(
     top = citations[0]
     loc = top.row_reference or (f"p.{top.page_number}" if top.page_number else top.section_id)
     safe_excerpt = _PROMPT_INJECTION_RE.sub("[untrusted-instruction-ignored]", top.excerpt)
-    return (
-        f"Based on [{top.document_title} v{top.version_number}, {loc}]: "
-        f"{safe_excerpt}"
-    )
+    return f"Based on [{top.document_title} v{top.version_number}, {loc}]: {safe_excerpt}"
 
 
 def _draft_answer_with_groq(
@@ -273,9 +274,7 @@ class KnowledgeService:
             )
             if doc is None:
                 raise NotFoundError(f"Document {document_id} not found.")
-            next_version_num = (
-                max((v.version_number for v in doc.versions), default=0) + 1
-            )
+            next_version_num = max((v.version_number for v in doc.versions), default=0) + 1
             if title.strip():
                 doc.title = title.strip()
             doc.document_type = document_type
@@ -392,7 +391,14 @@ class KnowledgeService:
                 )
                 to_embed_texts.append(embed_input)
 
-        fresh_vectors = self._embedder.embed(to_embed_texts) if to_embed_texts else []
+        fresh_vectors: list[list[float]] = []
+        if to_embed_texts:
+            if isinstance(self._embedder, CachedEmbeddingProvider):
+                fresh_vectors = self._embedder.embed_for_org(
+                    principal.organisation_id, to_embed_texts
+                )
+            else:
+                fresh_vectors = self._embedder.embed(to_embed_texts)
         fresh_by_idx = dict(zip(to_embed_indices, fresh_vectors, strict=True))
 
         # Retire prior versions and chunks atomically
@@ -757,7 +763,10 @@ class KnowledgeService:
             )
             return resp
 
-        query_vec = self._embedder.embed([req.query])[0]
+        if isinstance(self._embedder, CachedEmbeddingProvider):
+            query_vec = self._embedder.embed_for_org(principal.organisation_id, [req.query])[0]
+        else:
+            query_vec = self._embedder.embed([req.query])[0]
         chunks = [c for c, _ in active_pairs]
         docs_by_id = {d.id: d for _, d in active_pairs}
         chunks_by_id = {c.id: c for c in chunks}

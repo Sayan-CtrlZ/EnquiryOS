@@ -102,9 +102,7 @@ def calculate_draft_quote(
         )
 
     rows_by_size = {row.size.upper(): row for row in variant_rows}
-    missing_sizes = [
-        size for size in fields.quantities_by_size if size.upper() not in rows_by_size
-    ]
+    missing_sizes = [size for size in fields.quantities_by_size if size.upper() not in rows_by_size]
     if missing_sizes:
         missing_str = ", ".join(missing_sizes)
         quote_issues.append(

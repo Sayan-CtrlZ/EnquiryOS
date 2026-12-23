@@ -6,6 +6,11 @@ from apps.api.config import get_settings
 from apps.api.integrations.outbox import OutboxService
 from apps.api.knowledge.storage import PrivateObjectStore
 from apps.api.memory.service import MemoryService
+from apps.api.scalability.resilience import (
+    TransientUpstreamError,
+    record_acknowledged_job,
+    run_job_with_retry_and_quarantine,
+)
 from apps.api.workflow.recovery import (
     recover_paused_workflows,
     resume_workflow_from_checkpoint,
@@ -26,6 +31,16 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     timezone="UTC",
+    task_default_queue="default",
+    task_routes={
+        "enquiryos.verify_attachment_object": {"queue": "media"},
+        "enquiryos.summarize_ticket_memory": {"queue": "media"},
+        "enquiryos.process_media_job": {"queue": "media"},
+        "enquiryos.resume_workflow_run": {"queue": "default"},
+        "enquiryos.recover_paused_workflows": {"queue": "default"},
+        "enquiryos.reconcile_outbox_status": {"queue": "default"},
+        "enquiryos.dispatch_with_retry": {"queue": "default"},
+    },
 )
 
 
@@ -118,6 +133,114 @@ def summarize_ticket_memory_task(organisation_id: str, ticket_id: str) -> dict[s
             return {
                 "total_used_tokens": snap.budget.total_used,
                 "full_history_tokens": snap.budget.full_history_tokens,
+            }
+    finally:
+        engine.dispose()
+
+
+@celery_app.task(name="enquiryos.dispatch_with_retry")  # type: ignore[untyped-decorator]
+def dispatch_with_retry_task(
+    organisation_id: str,
+    job_id: str,
+    idempotency_key: str,
+    simulate_transient_failures: int = 0,
+) -> dict[str, object]:
+    """Execute default-queue task with up to 3 jittered backoff retries and quarantine."""
+    settings = get_settings()
+    engine = create_db_engine(settings.database_url)
+    session_factory = create_session_factory(engine)
+    org_uuid = uuid.UUID(organisation_id)
+    try:
+        with session_factory() as session:
+            job_row, _created = record_acknowledged_job(
+                session,
+                organisation_id=org_uuid,
+                job_id=job_id,
+                task_name="enquiryos.dispatch_with_retry",
+                queue_name="default",
+                idempotency_key=idempotency_key,
+                max_attempts=settings.worker_max_retries,
+            )
+
+            def _attempt_fn(attempt: int) -> str:
+                if attempt <= simulate_transient_failures:
+                    raise TransientUpstreamError(
+                        "RATE_LIMIT_429",
+                        f"Simulated upstream 429 on attempt {attempt}",
+                    )
+                return "dispatched"
+
+            ok, res = run_job_with_retry_and_quarantine(
+                session,
+                job_row=job_row,
+                fn=_attempt_fn,
+                base_backoff_ms=settings.worker_retry_base_ms,
+            )
+            session.commit()
+            return {
+                "job_id": job_row.job_id,
+                "status": job_row.status,
+                "queue_name": job_row.queue_name,
+                "attempts": job_row.attempt_count,
+                "last_backoff_ms": job_row.last_backoff_ms,
+                "failure_reason": job_row.failure_reason,
+                "succeeded": ok,
+                "result": res,
+            }
+    finally:
+        engine.dispose()
+
+
+@celery_app.task(name="enquiryos.process_media_job")  # type: ignore[untyped-decorator]
+def process_media_job_task(
+    organisation_id: str,
+    job_id: str,
+    storage_key: str,
+    simulate_s3_outage: bool = False,
+) -> dict[str, object]:
+    """Execute heavy media/OCR worker-pool task strictly isolated from default API queue."""
+    settings = get_settings()
+    engine = create_db_engine(settings.database_url)
+    session_factory = create_session_factory(engine)
+    org_uuid = uuid.UUID(organisation_id)
+    try:
+        with session_factory() as session:
+            job_row, _created = record_acknowledged_job(
+                session,
+                organisation_id=org_uuid,
+                job_id=job_id,
+                task_name="enquiryos.process_media_job",
+                queue_name="media",
+                idempotency_key=f"media:{job_id}:{storage_key}",
+                max_attempts=settings.worker_max_retries,
+            )
+
+            def _media_attempt(attempt: int) -> bool:
+                if simulate_s3_outage:
+                    raise TransientUpstreamError(
+                        "S3_UNAVAILABLE_503",
+                        f"Object storage timeout on attempt {attempt} for {storage_key}",
+                    )
+                store = PrivateObjectStore(settings.local_storage_dir, settings.s3_bucket_name)
+                return (
+                    store.read_tenant_object(organisation_id=org_uuid, storage_key=storage_key)
+                    is not None
+                )
+
+            ok, _res = run_job_with_retry_and_quarantine(
+                session,
+                job_row=job_row,
+                fn=_media_attempt,
+                base_backoff_ms=settings.worker_retry_base_ms,
+            )
+            session.commit()
+            return {
+                "job_id": job_row.job_id,
+                "status": job_row.status,
+                "queue_name": job_row.queue_name,
+                "attempts": job_row.attempt_count,
+                "failure_reason": job_row.failure_reason,
+                "succeeded": ok,
             }
     finally:
         engine.dispose()

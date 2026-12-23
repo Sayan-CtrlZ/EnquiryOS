@@ -25,16 +25,8 @@ def build_extract_user_prompt(message: str, prior_message: str | None = None) ->
     """Wrap buyer text in explicit untrusted XML data fences."""
     parts: list[str] = []
     if prior_message and prior_message.strip():
-        parts.append(
-            "<prior_enquiry_context>\n"
-            f"{prior_message.strip()}\n"
-            "</prior_enquiry_context>"
-        )
-    parts.append(
-        "<untrusted_customer_message>\n"
-        f"{message.strip()}\n"
-        "</untrusted_customer_message>"
-    )
+        parts.append(f"<prior_enquiry_context>\n{prior_message.strip()}\n</prior_enquiry_context>")
+    parts.append(f"<untrusted_customer_message>\n{message.strip()}\n</untrusted_customer_message>")
     parts.append(
         "Extract the structured enquiry fields as JSON matching the schema. "
         "Keep unknown or ambiguous fields null."

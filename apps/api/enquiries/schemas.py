@@ -60,9 +60,7 @@ class ExtractedEnquiryFields(BaseModel):
 
     @field_validator("quantities_by_size", mode="before")
     @classmethod
-    def validate_quantities_by_size(
-        cls, value: object
-    ) -> dict[str, int] | None:
+    def validate_quantities_by_size(cls, value: object) -> dict[str, int] | None:
         """Normalize size keys to uppercase and require positive integer piece counts."""
         if value is None:
             return None

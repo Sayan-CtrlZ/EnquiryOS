@@ -184,16 +184,10 @@ def test_tool_executor_cap_and_pdf_generation(tmp_path: Path) -> None:
             correlation_id="corr_cap",
             max_tool_calls=2,
         )
-        executor.run_check_stock(
-            session, sku="TSH-BLK-220", size_quantities={"M": 100}
-        )
-        executor.run_get_rate(
-            session, sku="TSH-BLK-220", size_quantities={"M": 100}
-        )
+        executor.run_check_stock(session, sku="TSH-BLK-220", size_quantities={"M": 100})
+        executor.run_get_rate(session, sku="TSH-BLK-220", size_quantities={"M": 100})
         with pytest.raises(ToolValidationError) as exc_cap:
-            executor.run_calculate_quote(
-                session, sku="TSH-BLK-220", size_quantities={"M": 100}
-            )
+            executor.run_calculate_quote(session, sku="TSH-BLK-220", size_quantities={"M": 100})
         assert exc_cap.value.code == "TOOL_BUDGET_EXCEEDED"
 
         q = Quote(

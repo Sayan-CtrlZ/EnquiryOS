@@ -163,6 +163,10 @@ class RedisMemoryStore:
         """Purge customer-scoped cache entries so deleted preferences never resurface."""
         return self._delete_prefix(self._cache_key(organisation_id, "customer", str(customer_id)))
 
+    def invalidate_namespace(self, organisation_id: uuid.UUID, namespace: str) -> int:
+        """Purge an entire cache namespace (e.g. 'emb_vec') strictly for one organisation."""
+        return self._delete_prefix(self._cache_key(organisation_id, namespace, ""))
+
 
 _SHARED_STORES: dict[str, RedisMemoryStore] = {}
 _STORES_LOCK = threading.Lock()

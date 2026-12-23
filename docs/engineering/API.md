@@ -51,14 +51,19 @@
   - **Input:** `quote_revision`, `channel`, `recipient`, `idempotency_key`.
   - **Behavior:** Re-verifies valid approval, stock, and rate validity; enqueues a single transactional outbox delivery record (`ENABLE_EXTERNAL_SENDS` / simulator controlled).
 
-### Evaluations (Staff / Engineering Restricted)
-- **`POST /v1/evals`**
-  - **Behavior:** Starts an authorized benchmark run against a versioned dataset; returns `{ run_id }`.
-- **`GET /v1/evals/{id}`**
-  - **Behavior:** Returns scores, latency/cost summaries, and redacted failure traces. Restricted to authorized staff roles.
+### Evaluations, Intent Routing & Scalability (Staff / Approver / Admin)
+- **`POST /v1/evals`**, **`GET /v1/evals/{id}`**, **`POST /v1/evals/{id}/review`** — Versioned evaluation benchmark runner (`vector`/`bm25`/`hybrid`/`hybrid_rerank`, `direct`/`grounded` modes), deployment safety gate, and mandatory human sign-off.
+- **`GET /v1/intent-routing/dataset-info`**, **`POST /v1/intent-routing/experiments`**, **`POST /v1/intent-routing/classify`** — Leak-free 10-class intent evaluation ladder (`TF-IDF`, `Hosted Proxy`, `Compact BERT`, `INT8`, `LoRA`) and strictly `route_only` classifier endpoint.
+- **`POST /v1/scalability/runs`**, **`GET /v1/scalability/jobs`**, **`POST /v1/scalability/quota-probe`**, **`GET /metrics`** — Staged `1/10/50` concurrency load suite, per-org RPM/backpressure `429` enforcement, DLQ job locator, and Prometheus metrics exposition.
+
+### Pilot Governance, Safety & Workspace Routes
+- **`POST /v1/pilot/kill-switch`**, **`PATCH /v1/pilot/controls`**, **`POST /v1/pilot/revert-trigger`** — Instant halt for external delivery channels and controlled rollout progression (`shadow` → `draft_only` → `limited_approved_sends` → `manual_revert`).
+- **`GET /v1/pilot/readiness`**, **`POST /v1/pilot/jobs/{job_id}/recover`**, **`POST /v1/pilot/backup-restore-rehearsal`** — Operational alerts, DLQ failed-job recovery, and isolated staging backup restoration verification.
+- **`GET /v1/pilot/quotes/{id}/trace`**, **`POST /v1/pilot/erase`**, **`GET/POST/PATCH /v1/pilot/issues`** — Full quote line/rate/evidence tracer, verifiable deletion across DB/storage/vectors/cache, and named-owner issue register.
+- Plus multimodal & daily workspace routes: `/v1/auth/*`, `/v1/channels/*`, `/v1/attachments/*`, `/v1/outbox/*`, `/v1/dashboard/*`, `/v1/catalog/*`, `/v1/customers/*`, `/v1/workflows/*`, and `/v1/admin/*`.
 
 ---
 
-## 3. Module 01 Local Prototype Route
+## 3. Standalone Prototype Demo Routes
 
-For Week 1 (Module 01) before PostgreSQL and multi-user auth exist, a minimal endpoint (e.g. `POST /v1/prototype/process-enquiry` and `POST /v1/prototype/recalculate`) accepts raw text + editable field overrides against `fixtures/products.csv` and returns structured fields, evidence spans, validation issues, clarification question, deterministic quote lines, elapsed time, and model token usage.
+Used by the **Quick Prototype** UI tab to test extraction and deterministic quote math against `fixtures/products.csv`: `GET /v1/prototype/fixtures`, `POST /v1/prototype/process-enquiry`, and `POST /v1/prototype/recalculate`.

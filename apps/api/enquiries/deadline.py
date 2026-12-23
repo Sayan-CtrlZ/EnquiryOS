@@ -73,9 +73,7 @@ def to_local_date(reference_time: datetime, timezone_name: str) -> date:
     """Convert an aware (or UTC-assumed naive) datetime into the buyer's local calendar date."""
     tz = get_zoneinfo(timezone_name)
     aware_time = (
-        reference_time
-        if reference_time.tzinfo is not None
-        else reference_time.replace(tzinfo=UTC)
+        reference_time if reference_time.tzinfo is not None else reference_time.replace(tzinfo=UTC)
     )
     return aware_time.astimezone(tz).date()
 

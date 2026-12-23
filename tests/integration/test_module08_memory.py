@@ -114,8 +114,7 @@ def test_customer_preferences_crud_delete_purges_cache_and_isolated_orders(
 
         # Cross-tenant Org B cannot read or delete Org A customer preferences
         assert (
-            client.get(f"/v1/customers/{cust_id}/preferences", headers=org_b_hdr).status_code
-            == 404
+            client.get(f"/v1/customers/{cust_id}/preferences", headers=org_b_hdr).status_code == 404
         )
         assert client.get(f"/v1/tickets/{t1_id}/memory", headers=org_b_hdr).status_code == 404
 
@@ -214,7 +213,8 @@ def test_retention_enforcement_and_verifier_benchmark_endpoint(tmp_path: Path) -
         report = bench.json()
         assert report["cases_count"] == 12
         assert report["single_workflow"]["cases_evaluated"] == 12
-        assert report["coordinator_plus_verifier"]["total_input_tokens"] > (
-            report["single_workflow"]["total_input_tokens"]
+        assert (
+            report["coordinator_plus_verifier"]["total_input_tokens"]
+            > (report["single_workflow"]["total_input_tokens"])
         )
         assert report["recommendation"] == "retain_single_workflow"

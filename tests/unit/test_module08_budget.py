@@ -120,9 +120,7 @@ def test_redis_memory_store_isolates_tenants_and_invalidates_customer_keys() -> 
     store.set_cache_entry(org_b, "customer", f"{cust_a}:prefs", {"packaging": "bulk carton"})
     store.set_run_progress(org_a, "run_1", {"status": "paused_approval"})
 
-    assert store.get_cache_entry(org_a, "customer", f"{cust_a}:prefs") == {
-        "packaging": "polybags"
-    }
+    assert store.get_cache_entry(org_a, "customer", f"{cust_a}:prefs") == {"packaging": "polybags"}
     assert store.get_cache_entry(org_b, "customer", f"{cust_a}:prefs") == {
         "packaging": "bulk carton"
     }

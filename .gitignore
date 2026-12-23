@@ -28,6 +28,7 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+.vercel/
 *.pem
 *.key
 .local_storage/

@@ -84,9 +84,7 @@ def _parse_text_sections(
         joined = "\n".join(line.strip() for line in current_lines if line.strip()).strip()
         if joined:
             has_marker = current_ocr or bool(_OCR_UNCERTAIN_MARKER_RE.search(joined))
-            sections.append(
-                (current_id, current_title, page_number, None, [joined], has_marker)
-            )
+            sections.append((current_id, current_title, page_number, None, [joined], has_marker))
         current_lines = []
         current_ocr = base_ocr_uncertain
 
@@ -155,9 +153,7 @@ def _parse_csv_rows(
         row_text = "; ".join(pairs)
         sec_key = row[0].strip() if row and row[0].strip() else f"row-{row_idx}"
         sec_id = f"csv-{_slugify_section(sec_key)}"
-        blocks.append(
-            (sec_id, f"CSV Row {row_idx}", None, f"Row {row_idx}", row_text, False)
-        )
+        blocks.append((sec_id, f"CSV Row {row_idx}", None, f"Row {row_idx}", row_text, False))
     return blocks
 
 
@@ -266,9 +262,7 @@ def parse_and_chunk_document(
         ocr_flag,
     ) in enumerate(chunks_tmp):
         prev_hash = (
-            hashes[idx - 1]
-            if idx > 0 and base_sections[idx - 1] == base_sections[idx]
-            else None
+            hashes[idx - 1] if idx > 0 and base_sections[idx - 1] == base_sections[idx] else None
         )
         next_hash = (
             hashes[idx + 1]

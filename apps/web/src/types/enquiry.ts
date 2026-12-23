@@ -1099,3 +1099,382 @@ export interface DatasetManifestResponse {
   category_counts: Record<string, number>;
   fixture_hashes: Record<string, string>;
 }
+
+export type IntentRoutingLabel =
+  | "product_enquiry"
+  | "quotation"
+  | "order_tracking"
+  | "complaint"
+  | "refund"
+  | "technical_support"
+  | "payment"
+  | "general_question"
+  | "spam"
+  | "unknown";
+
+export type IntentModelCandidateId =
+  | "tfidf_logreg"
+  | "hosted_llm_baseline"
+  | "compact_encoder_fp32"
+  | "compact_encoder_int8"
+  | "slm_lora_optional";
+
+export interface IntentClassScoreRow {
+  label: IntentRoutingLabel;
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
+
+export interface LearningCurvePoint {
+  epoch: number;
+  train_loss: number;
+  val_loss: number;
+  val_macro_f1: number;
+}
+
+export interface QuantizationBenchmarkRow {
+  variant: "fp32" | "dynamic_int8";
+  model_size_mb: number;
+  warmup_ms: number;
+  throughput_rps: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  test_macro_f1: number;
+  peak_memory_mb: number;
+}
+
+export interface IntentModelComparisonRow {
+  model_id: IntentModelCandidateId;
+  display_name: string;
+  macro_f1: number;
+  weighted_f1: number;
+  worst_class: IntentRoutingLabel;
+  worst_class_f1: number;
+  hinglish_accuracy: number;
+  mixed_language_errors: number;
+  per_class_f1: Record<string, number>;
+  per_class_metrics: IntentClassScoreRow[];
+  confusion_matrix: number[][];
+  warmup_ms: number;
+  warmed_p50_latency_ms: number;
+  warmed_p95_latency_ms: number;
+  fallback_rate: number;
+  routed_macro_f1: number;
+  end_to_end_p95_ms: number;
+  estimated_cost_per_1k_usd: string;
+  checkpoint_path: string | null;
+  notes: string | null;
+}
+
+export interface IntentRoutingPolicySummary {
+  tuned_on_split: "val";
+  frozen_threshold: number;
+  always_escalate_labels: IntentRoutingLabel[];
+  candidate_evaluated_on_test: IntentModelCandidateId;
+  selected_model: IntentModelCandidateId;
+  decision:
+    | "adopt_compact_router"
+    | "retain_baseline_negative_result"
+    | "retain_hosted_llm_negative_result";
+  negative_result: boolean;
+  decision_rationale: string;
+  net_cost_savings_pct_vs_hosted: number;
+  net_latency_reduction_pct_vs_hosted: number;
+}
+
+export interface IntentExperimentSummary {
+  id: string;
+  dataset_name: string;
+  dataset_version: string;
+  seed: number;
+  device: string;
+  frozen_threshold: number;
+  selected_model: IntentModelCandidateId;
+  negative_result: boolean;
+  decision: string;
+  created_at: string;
+}
+
+export interface IntentExperimentDetail extends IntentExperimentSummary {
+  dataset_hashes: Record<string, string>;
+  hyperparameters: Record<string, unknown>;
+  comparisons: IntentModelComparisonRow[];
+  learning_curves: LearningCurvePoint[];
+  quantization_benchmark: QuantizationBenchmarkRow[];
+  routing_policy: IntentRoutingPolicySummary;
+  lora_study_summary: Record<string, unknown>;
+  error_analysis_samples: Array<Record<string, string>>;
+}
+
+export interface IntentClassifyResponse {
+  predicted_intent: IntentRoutingLabel;
+  confidence: number;
+  routed_tier: string;
+  escalated: boolean;
+  escalation_reason: string | null;
+  workflow_route: string;
+  latency_ms: number;
+  estimated_cost_usd: string;
+  commercial_authority: "route_only";
+}
+
+export interface IntentDatasetManifestResponse {
+  dataset_name: string;
+  dataset_version: string;
+  total_examples: number;
+  split_counts: Record<string, number>;
+  labels: IntentRoutingLabel[];
+  sensitive_escalation_labels: IntentRoutingLabel[];
+  reviewed_samples_per_class: number;
+  module09_isolation_verified: boolean;
+  split_leakage_verified: boolean;
+  file_hashes: Record<string, string>;
+  class_definitions: Record<string, unknown>;
+}
+
+export interface LatencyPercentiles {
+  p50: number;
+  p95: number;
+  p99: number;
+}
+
+export interface StagedLoadTierResult {
+  concurrency: number;
+  events_total: number;
+  events_per_org: Record<string, number>;
+  workload_mix_counts: Record<string, number>;
+  ack_latency_ms: LatencyPercentiles;
+  first_output_latency_ms: LatencyPercentiles;
+  completion_latency_ms: LatencyPercentiles;
+  queue_wait_p95_ms: number;
+  throughput_rps: number;
+  error_rate: number;
+  cpu_percent: number;
+  rss_memory_mb: number;
+  estimated_cost_per_1k_usd: string;
+}
+
+export interface OptimizationComparisonRow {
+  variant: "unoptimized_sequential" | "optimized_parallel_cached";
+  total_requests: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  throughput_rps: number;
+  embedding_cache_hits: number;
+  embedding_cache_misses: number;
+  embedding_calls_executed: number;
+  stock_cache_bypassed_for_approval: boolean;
+  pool_status: Record<string, unknown>;
+}
+
+export interface FailureDrillScenarioResult {
+  scenario:
+    | "crash_after_quote_replay"
+    | "transient_429_recovery"
+    | "persistent_s3_quarantine"
+    | "outbox_timeout_reconcile"
+    | "org_quota_backpressure";
+  passed: boolean;
+  attempts_recorded: number;
+  total_backoff_ms: number;
+  final_job_status: string;
+  duplicate_tickets_created: number;
+  duplicate_outbox_sends: number;
+  detail: string;
+}
+
+export interface ScaleIndexBenchmarkResult {
+  seeded_sections: number;
+  batches_inserted: number;
+  modified_sections: number;
+  changed_chunk_rows: number;
+  reused_chunk_rows: number;
+  embedding_calls_executed: number;
+  query_p50_ms: number;
+  query_p95_ms: number;
+  estimated_index_size_mb: number;
+  scale_note: string;
+}
+
+export interface JobStatusRecord {
+  id: string;
+  job_id: string;
+  ticket_id: string | null;
+  correlation_id: string | null;
+  queue_name: string;
+  task_name: string;
+  idempotency_key: string;
+  status: string;
+  attempt_count: number;
+  max_attempts: number;
+  last_backoff_ms: number;
+  failure_reason: string | null;
+  ack_at: string;
+  first_output_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ScalabilitySuiteSummary {
+  id: string;
+  run_type: string;
+  hardware: string;
+  provider_mode: string;
+  total_events: number;
+  failed_events: number;
+  duplicate_sends: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  created_at: string;
+}
+
+export interface ScalabilitySuiteDetail extends ScalabilitySuiteSummary {
+  staged_load: StagedLoadTierResult[];
+  optimization_ab: OptimizationComparisonRow[];
+  failure_drills: FailureDrillScenarioResult[];
+  index_scale: ScaleIndexBenchmarkResult | null;
+  pool_status: Record<string, unknown>;
+  worker_queues: Record<string, string>;
+}
+
+export type RolloutStage =
+  | "shadow"
+  | "draft_only"
+  | "limited_approved_sends"
+  | "manual_revert";
+
+export interface RetentionPolicySpec {
+  messages_days: number;
+  audio_days: number;
+  files_days: number;
+  logs_days: number;
+  backups_days: number;
+}
+
+export interface ProviderDataFlowRecord {
+  provider: string;
+  purpose: string;
+  data_sent: string;
+  raw_pii_restricted: boolean;
+  retention_term: string;
+}
+
+export interface PilotControlState {
+  organisation_id: string;
+  rollout_stage: RolloutStage;
+  kill_switch_active: boolean;
+  external_sends_permitted: boolean;
+  revert_reason: string | null;
+  last_reverted_at: string | null;
+  retention_policy: RetentionPolicySpec;
+  approved_providers: ProviderDataFlowRecord[];
+  updated_at: string;
+}
+
+export interface OperationalAlertItem {
+  key: string;
+  label: string;
+  status: "ok" | "warning" | "critical";
+  observed_value: string;
+  threshold: string;
+  detail: string;
+}
+
+export interface PilotReadinessReport {
+  database_ready: boolean;
+  https_enforced_recommended: boolean;
+  session_cookie_secure: boolean;
+  kill_switch_active: boolean;
+  rollout_stage: RolloutStage;
+  external_sends_permitted: boolean;
+  pending_jobs: number;
+  quarantined_dlq_jobs: number;
+  outbox_failed_or_reconcile: number;
+  open_critical_issues: number;
+  alerts: OperationalAlertItem[];
+}
+
+export interface BackupRestoreDrillRecord {
+  id: string;
+  drill_id: string;
+  target_environment: string;
+  tickets_verified: number;
+  messages_verified: number;
+  quotes_verified: number;
+  audit_events_verified: number;
+  checksum_sha256: string;
+  passed: boolean;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface PilotIssueRecord {
+  id: string;
+  issue_key: string;
+  title: string;
+  severity: "critical" | "high" | "medium" | "low";
+  category: "delivery" | "pricing" | "rag" | "isolation" | "ops" | "ux";
+  owner_name: string;
+  owner_role: string;
+  status: "open" | "in_progress" | "resolved";
+  trigger_revert: boolean;
+  resolution_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VerifiableDeletionReport {
+  target_type: "customer" | "document";
+  target_id: string;
+  db_rows_deleted: number;
+  storage_objects_deleted: number;
+  embedding_chunks_deleted: number;
+  cache_keys_purged: number;
+  verified_absent: boolean;
+  detail: string;
+}
+
+export interface QuoteTraceLineItem {
+  sku: string;
+  size: string;
+  quantity: number;
+  available_units: number;
+  shortfall_units: number;
+  unit_rate: string;
+  line_total: string;
+  currency: string;
+  rate_version: string;
+}
+
+export interface QuoteEvidenceTraceResponse {
+  quote_id: string;
+  ticket_id: string;
+  quote_revision: number;
+  ticket_revision: number;
+  status: string;
+  is_valid: boolean;
+  matched_sku: string | null;
+  goods_subtotal: string;
+  discount_total: string;
+  currency: string;
+  approval_snapshot_hash: string | null;
+  pdf_object_key: string | null;
+  lines: QuoteTraceLineItem[];
+  field_evidence: Array<{
+    field_name: string;
+    value: unknown;
+    source_message_id: string | null;
+    evidence_span: string | null;
+    author_type: string;
+    confirmation_status: string;
+  }>;
+  approvals: Array<Record<string, unknown>>;
+  outbox_records: Array<Record<string, unknown>>;
+  knowledge_citations: Array<Record<string, unknown>>;
+  workflow_tool_calls: Array<Record<string, unknown>>;
+}
+
+

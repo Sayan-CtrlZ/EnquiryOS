@@ -2,11 +2,13 @@
 
 import hashlib
 import re
+import uuid
 from typing import Protocol
 
 import numpy as np
 
 from apps.api.config import Settings
+from apps.api.memory.redis_store import RedisMemoryStore, get_redis_store
 
 _WORD_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
@@ -96,17 +98,86 @@ class LocalSentenceTransformerBGEAdapter:
         return [[float(x) for x in row[: self.dimension]] for row in vectors.tolist()]
 
 
+class CachedEmbeddingProvider:
+    """Tenant-scoped (organisation_id, model, content_hash) embedding cache wrapper."""
+
+    def __init__(self, inner: EmbeddingProvider, redis_store: RedisMemoryStore) -> None:
+        self._inner = inner
+        self._store = redis_store
+        self.model_name = inner.model_name
+        self.dimension = inner.dimension
+        self.embed_calls = 0
+        self.embedded_texts = 0
+        self.cache_hits = 0
+        self.cache_misses = 0
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        vectors = self._inner.embed(texts)
+        self.embed_calls += 1
+        self.embedded_texts += len(texts)
+        return vectors
+
+    def embed_for_org(
+        self,
+        organisation_id: uuid.UUID,
+        texts: list[str],
+        *,
+        ttl_seconds: int = 3600,
+    ) -> list[list[float]]:
+        """Lookup/cache vectors keyed strictly by (organisation_id, model, sha256(text))."""
+        if not texts:
+            return []
+        results: list[list[float] | None] = [None] * len(texts)
+        missing_indices: list[int] = []
+        missing_texts: list[str] = []
+        missing_keys: list[str] = []
+
+        for idx, txt in enumerate(texts):
+            content_hash = hashlib.sha256(txt.encode("utf-8")).hexdigest()
+            cache_key = f"{self.model_name}:{content_hash}"
+            cached = self._store.get_cache_entry(organisation_id, "emb_vec", cache_key)
+            if cached is not None and isinstance(cached.get("vec"), list):
+                results[idx] = [float(v) for v in cached["vec"]]
+                self.cache_hits += 1
+            else:
+                self.cache_misses += 1
+                missing_indices.append(idx)
+                missing_texts.append(txt)
+                missing_keys.append(cache_key)
+
+        if missing_texts:
+            computed = self._inner.embed(missing_texts)
+            self.embed_calls += 1
+            self.embedded_texts += len(missing_texts)
+            for idx, vec, ckey in zip(missing_indices, computed, missing_keys, strict=True):
+                results[idx] = vec
+                self._store.set_cache_entry(
+                    organisation_id,
+                    "emb_vec",
+                    ckey,
+                    {"model": self.model_name, "vec": vec},
+                    ttl_seconds=ttl_seconds,
+                )
+
+        return [vec if vec is not None else [] for vec in results]
+
+
 def build_embedder(settings: Settings) -> EmbeddingProvider:
-    """Instantiate configured embedding provider (offline deterministic vs local BGE)."""
+    """Instantiate configured embedding provider wrapped with tenant embedding cache."""
+    inner: EmbeddingProvider
     if settings.rag_backend == "local_bge":
         try:
-            return LocalSentenceTransformerBGEAdapter(
+            inner = LocalSentenceTransformerBGEAdapter(
                 model_name=settings.embedding_model_name,
                 dimension=settings.embedding_dimension,
             )
+            return CachedEmbeddingProvider(inner, get_redis_store(settings))
         except Exception:
             pass
-    return DeterministicBGEAdapter(
+    inner = DeterministicBGEAdapter(
         model_name=settings.embedding_model_name,
         dimension=settings.embedding_dimension,
     )
+    return CachedEmbeddingProvider(inner, get_redis_store(settings))

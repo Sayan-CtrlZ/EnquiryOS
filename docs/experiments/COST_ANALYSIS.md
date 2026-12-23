@@ -1,6 +1,6 @@
 # Cost Analysis — EnquiryOS
 
-*Status: Pending — No live cost measurements collected yet.*
+*Status: Partial — Modules 08, 09, 10, and 11 synthetic cost and cache savings measurements recorded (`mock` / CPU local inference + modeled hosted token accounting). Sustained live Groq load spend remains pending.*
 *Reference: `EnquiryOS_PRD.pdf`, Modules 08, 09, 10, 11 & Reference C (Pages 10–13, 17).*
 
 ---
@@ -28,8 +28,13 @@ Total cost per completed enquiry **must** include all components on the same wor
 
 ---
 
-## 3. Measured Cost Table (Pending)
+## 3. Measured Cost Table
 
 | Workload / Config | Model Calls | Avg Input Tokens | Avg Output Tokens | Fallback % | Total Cost / 1,000 Enquiries | Notes |
 |---|---|---|---|---|---|---|
-| Hosted LLM Baseline | Pending | Pending | Pending | Pending | Pending | To be measured in M09/M10 |
+| Hosted LLM Fixed-Prompt Proxy (M10) | `1,000` | `180` | `12` | `0.00%` | `$0.1157` | Modeled at `$0.59 / 1M` in, `$0.79 / 1M` out |
+| Compact HF Encoder FP32 Router (`tau=0.75`, M10) | `456` local + `544` fallback | `~98` avg | `~6.5` avg | `54.35%` | `$0.0649` (`-43.91%`) | Honest negative-result gate triggered (`routed_macro_f1=0.8383 < 0.90` target) |
+| Compact HF Encoder INT8 Router (`tau=0.75`, M10) | `448` local + `552` fallback | `~99` avg | `~6.6` avg | `55.22%` | `$0.0659` (`-43.04%`) | Zero F1 loss vs FP32; retains `tfidf_logreg` standalone baseline until `>=0.90` F1 met |
+| TF-IDF + LogReg Router at `tau=0.75` (M10) | `39` local + `961` fallback | `~173` avg | `~11.5` avg | `96.09%` | `$0.1132` (`-2.16%`) | Uncalibrated multi-class probabilities trigger fallback savings collapse; negative result logged |
+| Embedding Cache + Parallel A/B (M11, Live PG) | `4` misses / `20` hits (`N=24`) | — | — | — | `$0.0000` (`mock` mode) | `83.3%` embedding cache hit rate (`24` -> `4` calls) with approval stock DB reads never cached |
+| Incremental 300-Section Update (M11, Live PG) | `1` section embed + `10` queries | — | — | — | `$0.0000` (`mock` mode) | `299/300` (`99.67%`) unchanged section chunks reused without re-embedding |

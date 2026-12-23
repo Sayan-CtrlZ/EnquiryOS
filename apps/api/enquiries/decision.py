@@ -259,9 +259,7 @@ def finalize_decision(
     status: Literal["ready", "needs_clarification", "needs_review"]
     if missing_fields or has_mismatch or has_ambiguous_gsm or has_ambiguous_deadline:
         status = "needs_clarification"
-        next_step = (
-            "Send the clarification question to the buyer or fill missing fields manually."
-        )
+        next_step = "Send the clarification question to the buyer or fill missing fields manually."
     elif has_catalogue_issue or has_stock_shortfall or has_untrusted_directive:
         status = "needs_review"
         if has_stock_shortfall:

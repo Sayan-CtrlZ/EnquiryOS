@@ -4,7 +4,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from db.models import Attachment, Organisation, Ticket
+from db.models import Attachment, Organisation, PilotControl, Ticket
 from fastapi import APIRouter, File, Form, Header, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -141,14 +141,23 @@ def get_channels_status(
 ) -> dict[str, Any]:
     """Return channel adapter readiness and manual outbox queue count (no secrets)."""
     org = db.get(Organisation, principal.organisation_id)
+    pilot_ctrl = db.scalar(
+        select(PilotControl).where(PilotControl.organisation_id == principal.organisation_id)
+    )
+    external_enabled = settings.enable_external_sends or (
+        org is not None and org.external_sends_enabled
+    )
+    if pilot_ctrl is not None and (
+        pilot_ctrl.kill_switch_active or pilot_ctrl.rollout_stage != "limited_approved_sends"
+    ):
+        external_enabled = False
     manual_items = OutboxService(settings).list_outbox(
         db,
         organisation_id=principal.organisation_id,
         status_filter="manual_queue",
     )
     return {
-        "external_sends_enabled": settings.enable_external_sends
-        or (org is not None and org.external_sends_enabled),
+        "external_sends_enabled": external_enabled,
         "stt_backend": settings.stt_backend,
         "whisper_model_size": settings.whisper_model_size,
         "manual_queue_count": len(manual_items),
@@ -444,7 +453,7 @@ async def stream_webchat_events(
 
     async def event_generator() -> AsyncIterator[str]:
         if not events:
-            yield f"event: stream.caught_up\ndata: {{\"after_event_id\": {cursor}}}\n\n"
+            yield f'event: stream.caught_up\ndata: {{"after_event_id": {cursor}}}\n\n'
             return
         for ev in events:
             yield format_sse_frame(ev)

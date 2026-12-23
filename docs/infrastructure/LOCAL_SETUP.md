@@ -1,6 +1,6 @@
 # Local Development Setup — EnquiryOS
 
-*Status: Module 01 runtime wired (`apps/api`, `apps/web`, `fixtures/`, `tests/`).*
+*Status: All 12 modules implemented (`api/`, `apps/api`, `apps/web`, `workers/`, `db/`, `fixtures/`, `evals/`, `infra/`, `tests/`).*
 
 ---
 
@@ -37,11 +37,12 @@
 
 ---
 
-## 3. Running & Checking Module 01
+## 3. Running & Verifying Full Stack (Modules 01–12)
 
 ### Backend (`apps/api`)
 ```powershell
-uv sync
+uv sync --all-groups --extra ml-tuning
+uv run alembic upgrade head
 uv run uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -54,10 +55,11 @@ npm run dev
 
 ### Quality & Acceptance Tests
 ```powershell
-# Backend lint, strict type check, and tests (offline)
-uv run ruff check apps tests
-uv run mypy apps tests
-uv run pytest -v
+# Backend lint, strict type checks, and full 93-test suite
+uv run ruff check api apps db workers tests
+uv run mypy api apps db workers tests
+uvx pyrefly check api apps db workers tests --python-interpreter-path .venv\Scripts\python.exe
+uv run pytest
 
 # Frontend typecheck, lint, and production build
 cd apps\web

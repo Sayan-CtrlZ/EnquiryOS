@@ -217,9 +217,7 @@ def upgrade() -> None:
             ondelete="SET NULL",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_outbox")),
-        sa.UniqueConstraint(
-            "organisation_id", "idempotency_key", name="uq_outbox_org_idempotency"
-        ),
+        sa.UniqueConstraint("organisation_id", "idempotency_key", name="uq_outbox_org_idempotency"),
     )
     op.create_index("ix_outbox_org_status", "outbox", ["organisation_id", "status"], unique=False)
     op.create_index("ix_outbox_ticket", "outbox", ["ticket_id"], unique=False)

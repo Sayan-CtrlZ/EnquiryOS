@@ -40,10 +40,7 @@ def redact_value(value: Any, *, key_hint: str | None = None) -> Any:
         return "[REDACTED]"
 
     if isinstance(value, dict):
-        return {
-            str(k): redact_value(v, key_hint=str(k))
-            for k, v in value.items()
-        }
+        return {str(k): redact_value(v, key_hint=str(k)) for k, v in value.items()}
     if isinstance(value, list):
         return [redact_value(item) for item in value]
     if isinstance(value, str):

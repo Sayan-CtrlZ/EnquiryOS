@@ -69,16 +69,13 @@ def validate_and_scan_upload(
     ext = Path(clean_name).suffix.lower()
     if ext not in _ALLOWED_EXTENSIONS:
         raise DomainValidationError(
-            f"Unsupported file extension '{ext or 'none'}'. "
-            "Allowed types: PDF, txt, csv."
+            f"Unsupported file extension '{ext or 'none'}'. Allowed types: PDF, txt, csv."
         )
 
     mime = (content_type or "application/octet-stream").split(";")[0].strip().lower()
     allowed_mimes = _ALLOWED_MIME_BY_EXT[ext]
     if mime not in allowed_mimes:
-        raise DomainValidationError(
-            f"Content type '{mime}' is not valid for '{ext}' uploads."
-        )
+        raise DomainValidationError(f"Content type '{mime}' is not valid for '{ext}' uploads.")
 
     if not raw_bytes:
         raise DomainValidationError("Uploaded file cannot be empty.")
@@ -138,9 +135,7 @@ def validate_and_scan_attachment(
 
     mime = (content_type or "application/octet-stream").split(";")[0].strip().lower()
     if mime not in _ALLOWED_MIME_BY_EXT[ext]:
-        raise DomainValidationError(
-            f"Content type '{mime}' is not valid for '{ext}' attachments."
-        )
+        raise DomainValidationError(f"Content type '{mime}' is not valid for '{ext}' attachments.")
 
     if not raw_bytes:
         raise DomainValidationError("Uploaded attachment cannot be empty.")
@@ -161,15 +156,11 @@ def validate_and_scan_attachment(
             raise DomainValidationError("Invalid PNG file header.")
         if ext in {".jpg", ".jpeg"} and not raw_bytes.startswith(b"\xff\xd8\xff"):
             raise DomainValidationError("Invalid JPEG file header.")
-        if ext == ".webp" and not (
-            raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WEBP"
-        ):
+        if ext == ".webp" and not (raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WEBP"):
             raise DomainValidationError("Invalid WEBP file header.")
         media_type = "fabric_sample" if is_fabric_sample else "image"
     else:
-        if ext == ".wav" and not (
-            raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WAVE"
-        ):
+        if ext == ".wav" and not (raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WAVE"):
             raise DomainValidationError("Invalid WAV file header.")
         if ext == ".ogg" and not raw_bytes.startswith(b"OggS"):
             raise DomainValidationError("Invalid OGG file header.")
@@ -248,3 +239,15 @@ class PrivateObjectStore:
         if not target.is_relative_to(self._root) or not target.exists():
             return None
         return target.read_bytes()
+
+    def delete_tenant_object(self, *, organisation_id: uuid.UUID, storage_key: str) -> bool:
+        """Delete a tenant-owned object strictly under the verified organisation prefix."""
+        prefix = f"s3://{self._bucket}/org/{organisation_id}/"
+        if not storage_key.startswith(prefix):
+            return False
+        rel_key = storage_key[len(f"s3://{self._bucket}/") :]
+        target = (self._root / rel_key).resolve()
+        if not target.is_relative_to(self._root) or not target.exists():
+            return False
+        target.unlink()
+        return True

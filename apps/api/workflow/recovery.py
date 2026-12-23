@@ -190,8 +190,10 @@ def resume_workflow_from_checkpoint(
         )
         .order_by(desc(Quote.quote_revision))
     ).all()
-    latest_quote = active_quotes[0] if active_quotes else (
-        session.get(Quote, run.quote_id) if run.quote_id else None
+    latest_quote = (
+        active_quotes[0]
+        if active_quotes
+        else (session.get(Quote, run.quote_id) if run.quote_id else None)
     )
 
     if latest_quote is not None:

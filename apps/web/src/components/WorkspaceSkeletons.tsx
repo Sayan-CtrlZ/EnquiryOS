@@ -465,7 +465,7 @@ export function WorkspaceBootSkeleton({ view }: { view: ActiveWorkspaceView }) {
       </div>
     );
   }
-  if (view === "quality") {
+  if (view === "quality" || view === "intent" || view === "scale" || view === "pilot") {
     return (
       <div className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12" aria-busy="true">
         <section className="space-y-5 border-b p-5 lg:col-span-4 lg:border-r lg:border-b-0 lg:p-8">

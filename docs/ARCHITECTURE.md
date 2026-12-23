@@ -50,22 +50,24 @@ flowchart TD
 
 ---
 
-## 4. Planned Repository Layout
+## 4. Repository Layout
 
 ```text
 enquiryos/
+├── api/                  # Vercel Python 3.12 ASGI serverless entrypoint (api/index.py)
 ├── apps/
-│   ├── web/              # React, TypeScript, Vite UI
-│   └── api/              # FastAPI app & Python domain modules:
-│                         #   enquiries, knowledge, workflow, quotes, integrations
-├── workers/              # Celery worker entry points & task bindings
-├── db/                   # SQLAlchemy ORM models & Alembic migrations
+│   ├── web/              # React, TypeScript, Vite, shadcn/ui UI
+│   └── api/              # FastAPI app & Python domain modules (enquiries, knowledge,
+│                         #   workflow, quotes, integrations, intent_routing, scalability, pilot)
+├── workers/              # Celery worker entry points (`default` & `media` queues)
+├── db/                   # SQLAlchemy 2.x ORM models & Alembic migrations (0001–0011)
 ├── fixtures/             # Synthetic CSVs, sample enquiries, offline mock outputs
-├── evals/                # Versioned evaluation datasets, runners & reports
+├── evals/                # Versioned evaluation datasets, 10-class intent corpus & reports
 ├── tests/
 │   ├── unit/             # Pure deterministic calculations & schema validation
-│   ├── integration/      # DB, RBAC, isolation, outbox, tool contracts
-│   └── e2e/              # End-to-end buyer & staff workflow scenarios
-├── infra/                # Dockerfiles, docker-compose, monitoring configs
-└── docs/                 # Product, engineering, AI, modules, ADRs, experiments
+│   ├── integration/      # DB, RBAC, isolation, outbox, tool & pilot contracts
+│   └── e2e/              # Modules 01–12 end-to-end buyer & pilot acceptance tests
+├── infra/                # Dockerfiles, Docker Compose, Prometheus alerts & HTTPS proxy
+├── docs/                 # Product, engineering, AI, modules, ADRs, runbooks & benchmarks
+└── vercel.json           # Single-project Vercel SPA + Python Fluid Compute configuration
 ```

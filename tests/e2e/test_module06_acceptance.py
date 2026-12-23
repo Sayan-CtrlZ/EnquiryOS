@@ -214,8 +214,6 @@ def test_module06_acceptance_voice_image_plus_forwarded_email_merge_and_stt_fail
         assert len(fail_detail["attachments"]) == 1
         assert fail_detail["attachments"][0]["transcription_status"] == "failed"
         assert any(i["code"] == "AUDIO_TRANSCRIPTION_FAILED" for i in fail_detail["issues"])
-        dl_failed = client.get(
-            f"/v1/attachments/{failed_att['id']}/download", headers=hdr
-        )
+        dl_failed = client.get(f"/v1/attachments/{failed_att['id']}/download", headers=hdr)
         assert dl_failed.status_code == 200
         assert dl_failed.content == audio_bytes

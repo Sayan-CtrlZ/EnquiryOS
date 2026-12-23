@@ -1,0 +1,32 @@
+# EnquiryOS Celery Worker Container (shared by worker-default and worker-media pools)
+# Select queue via command override: -Q default vs -Q media
+FROM python:3.12-slim AS base
+
+ARG INSTALL_EXTRAS=""
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    C_FORCE_ROOT=1
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml uv.lock README.md ./
+RUN pip install --no-cache-dir uv && \
+    if [ -n "$INSTALL_EXTRAS" ]; then \
+        uv pip install --system --no-cache ".[$INSTALL_EXTRAS]"; \
+    else \
+        uv pip install --system --no-cache .; \
+    fi
+
+COPY apps ./apps
+COPY db ./db
+COPY workers ./workers
+COPY fixtures ./fixtures
+
+CMD ["celery", "-A", "workers.tasks:celery_app", "worker", "-Q", "default", "--loglevel=INFO", "--concurrency=4"]

@@ -760,9 +760,7 @@ class TicketService:
                 and principal.role == "sales_rep"
                 and existing_ticket.owner_id != principal.user_id
             ):
-                raise ForbiddenError(
-                    "Sales representatives can only access assigned tickets."
-                )
+                raise ForbiddenError("Sales representatives can only access assigned tickets.")
             return IngestMessageResponse(
                 ticket_id=existing.ticket_id,
                 job_id=existing.job_id,
@@ -1085,8 +1083,7 @@ class TicketService:
 
         tickets = session.scalars(stmt).all()
         users_by_id: dict[uuid.UUID, User] = {
-            u.id: u
-            for u in session.scalars(select(User).where(User.organisation_id == org_id))
+            u.id: u for u in session.scalars(select(User).where(User.organisation_id == org_id))
         }
         customers_by_id: dict[uuid.UUID, Customer] = {
             c.id: c
@@ -1265,8 +1262,7 @@ class TicketService:
             customer_name=customer.display_name or customer.external_id if customer else None,
             customer_id=customer.id if customer else None,
             customer_email=(
-                customer.email
-                or (customer.external_id if "@" in customer.external_id else None)
+                customer.email or (customer.external_id if "@" in customer.external_id else None)
                 if customer is not None
                 else None
             ),
@@ -1583,8 +1579,7 @@ class TicketService:
                 total_changed
                 and new_fields.quantities_by_size == old_fields.quantities_by_size
                 and new_fields.quantities_by_size is not None
-                and sum(new_fields.quantities_by_size.values())
-                != new_fields.requested_total_units
+                and sum(new_fields.quantities_by_size.values()) != new_fields.requested_total_units
             ):
                 new_fields = new_fields.model_copy(update={"quantities_by_size": None})
 

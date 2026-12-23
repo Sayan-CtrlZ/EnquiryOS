@@ -44,7 +44,8 @@ def test_module09_acceptance_stale_policy_block_pinpoint_and_recovery(
     app = create_app(settings=settings, db_engine=engine, auto_seed=False)
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["module"] == "09"
+        assert health["status"] == "ok"
+        assert int(health["module"]) >= 9
 
         hdr = _auth_header(client, "admin@enquiryos.local", "dev-password-123")
 

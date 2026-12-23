@@ -6,13 +6,15 @@ from pathlib import Path
 
 from apps.api.auth.passwords import hash_password
 from apps.api.quotes.catalog import load_catalog
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from db.models import (
     InventorySnapshot,
     Membership,
     Organisation,
+    PilotControl,
+    PilotIssue,
     Product,
     RateVersion,
     User,
@@ -228,5 +230,83 @@ def seed_default_workspace(
                 inline_content=sample_body,
             )
         )
+
+    bind = session.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        session.execute(
+            text("SELECT set_config('app.current_organisation_id', :oid, true)"),
+            {"oid": str(DEFAULT_ORGANISATION_ID)},
+        )
+
+    if (
+        session.scalar(
+            select(PilotControl).where(PilotControl.organisation_id == DEFAULT_ORGANISATION_ID)
+        )
+        is None
+    ):
+        session.add(
+            PilotControl(
+                organisation_id=DEFAULT_ORGANISATION_ID,
+                rollout_stage="shadow",
+                kill_switch_active=True,
+                retention_policy_json={
+                    "messages_days": 365,
+                    "audio_days": 90,
+                    "files_days": 365,
+                    "logs_days": 365,
+                    "backups_days": 30,
+                },
+                approved_providers_json=[
+                    {
+                        "provider": "PostgreSQL + pgvector (Private DB)",
+                        "purpose": "System of record for tickets, quotes, audit & embeddings",
+                        "data_sent": "Structured entities, credentials hash, chunk vectors",
+                        "raw_pii_restricted": True,
+                        "retention_term": "365 days default",
+                    }
+                ],
+            )
+        )
+
+    existing_issue_keys = set(
+        session.scalars(
+            select(PilotIssue.issue_key).where(
+                PilotIssue.organisation_id == DEFAULT_ORGANISATION_ID
+            )
+        ).all()
+    )
+    baseline_issues = [
+        (
+            "PLT-001",
+            "Complete 3-5 textile supplier interviews & matched voice-to-quote time study",
+            "medium",
+            "ux",
+            "Pilot Product Lead",
+            "product_owner",
+        ),
+        (
+            "PLT-002",
+            "Provision CUDA PyTorch / pretrained encoder before enabling intent router",
+            "low",
+            "ops",
+            "ML Engineering Lead",
+            "ml_owner",
+        ),
+    ]
+    for key, title, sev, cat, owner_name, owner_role in baseline_issues:
+        if key not in existing_issue_keys:
+            session.add(
+                PilotIssue(
+                    organisation_id=DEFAULT_ORGANISATION_ID,
+                    issue_key=key,
+                    title=title,
+                    severity=sev,
+                    category=cat,
+                    owner_name=owner_name,
+                    owner_role=owner_role,
+                    status="open",
+                    trigger_revert=False,
+                )
+            )
 
     session.commit()

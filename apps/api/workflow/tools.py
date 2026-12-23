@@ -75,8 +75,7 @@ def resolve_sku_for_fields(
         narrowed = [
             p
             for p in candidates
-            if p_low in p.product_name.strip().lower()
-            or p.product_name.strip().lower() in p_low
+            if p_low in p.product_name.strip().lower() or p.product_name.strip().lower() in p_low
         ]
         if narrowed:
             candidates = narrowed
@@ -383,9 +382,7 @@ def calculate_quote(
     discount_total = (goods_subtotal * rate_res.discount_rate).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
-    net_total = (goods_subtotal - discount_total).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
+    net_total = (goods_subtotal - discount_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     return QuoteCalculationResult(
         sku=sku,

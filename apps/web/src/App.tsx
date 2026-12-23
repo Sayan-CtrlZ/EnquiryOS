@@ -29,10 +29,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EnquiryOSLogo } from "@/components/brand/enquiryos-logo";
 import { CatalogDrawer } from "./components/CatalogDrawer";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
+import { IntentRoutingWorkspace } from "./components/IntentRoutingWorkspace";
+import { PilotWorkspace } from "./components/PilotWorkspace";
+import { ScaleWorkspace } from "./components/ScaleWorkspace";
 import { KnowledgeWorkspace } from "./components/KnowledgeWorkspace";
 import { OriginalMessagePanel } from "./components/OriginalMessagePanel";
 import { OverviewWorkspace } from "./components/OverviewWorkspace";
@@ -281,6 +285,10 @@ export function App() {
       (session.capabilities.includes("audit:read") ||
         session.capabilities.includes("admin:manage")),
   );
+  const canOpenPilot = Boolean(
+    session &&
+      (session.membership.role === "admin" || session.membership.role === "approver"),
+  );
 
   const currentStockOverrides = overrideLargeStock280
     ? { "TSH-BLK-220:L": 280 }
@@ -455,14 +463,7 @@ export function App() {
       <header className="sticky top-0 z-20 w-full border-b bg-background/95 backdrop-blur-xs">
         <div className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex shrink-0 items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
-                EO
-              </div>
-              <span className="text-sm font-semibold tracking-tight text-foreground">
-                EnquiryOS
-              </span>
-            </div>
+            <EnquiryOSLogo size="sm" className="shrink-0" />
 
             <nav
               aria-label="Primary workspace navigation"
@@ -476,6 +477,9 @@ export function App() {
                   { id: "products" as const, label: "Products & Quotes" },
                   { id: "knowledge" as const, label: "Knowledge" },
                   { id: "quality" as const, label: "Quality & Evals" },
+                  { id: "intent" as const, label: "Intent Routing" },
+                  { id: "scale" as const, label: "Scale & Recovery" },
+                  ...(canOpenPilot ? [{ id: "pilot" as const, label: "Pilot & Ops" }] : []),
                   ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
                   { id: "prototype" as const, label: "Quick Prototype" },
                 ]
@@ -684,6 +688,33 @@ export function App() {
           />
         ) : activeView === "quality" ? (
           <QualityWorkspace
+            session={session}
+            onAuthInvalid={() => {
+              clearTenantCache();
+              setSession(null);
+              selectView("overview");
+            }}
+          />
+        ) : activeView === "intent" ? (
+          <IntentRoutingWorkspace
+            session={session}
+            onAuthInvalid={() => {
+              clearTenantCache();
+              setSession(null);
+              selectView("overview");
+            }}
+          />
+        ) : activeView === "scale" ? (
+          <ScaleWorkspace
+            session={session}
+            onAuthInvalid={() => {
+              clearTenantCache();
+              setSession(null);
+              selectView("overview");
+            }}
+          />
+        ) : activeView === "pilot" && canOpenPilot ? (
+          <PilotWorkspace
             session={session}
             onAuthInvalid={() => {
               clearTenantCache();
