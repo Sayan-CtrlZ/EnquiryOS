@@ -14,7 +14,7 @@ dependencies = [
     "langgraph>=1.0.0",
     "numpy>=2.0.0",
     "pgvector>=0.5.0",
-    "psutil>=6.0.0",
+    "psutil>=7.2.2",
     "psycopg[binary]>=3.2.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
@@ -83,5 +83,5 @@ warn_unused_configs = true
 exclude = ["apps/web"]
 
 [[tool.mypy.overrides]]
-module = ["faster_whisper.*", "celery.*", "sklearn.*", "transformers.*", "peft.*", "accelerate.*", "joblib.*", "psutil.*"]
+module = ["faster_whisper.*", "celery.*", "sklearn.*", "transformers.*", "peft.*", "accelerate.*", "joblib.*", "psutil.*", "torch", "torch.*"]
 ignore_missing_imports = true
