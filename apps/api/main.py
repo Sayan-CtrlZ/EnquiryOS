@@ -125,8 +125,11 @@ def create_app(
 
     app = FastAPI(
         title="EnquiryOS API",
-        version="0.2.0",
-        description="EnquiryOS backend for deterministic enquiry processing and ticket lifecycle.",
+        version="1.0.0",
+        description=(
+            "EnquiryOS — Enterprise multimodal AI business enquiry intake, "
+            "hybrid knowledge RAG, deterministic quotation, and human-approved operations API."
+        ),
         lifespan=lifespan,
     )
     app.state.settings = runtime_settings

@@ -64,6 +64,6 @@
 
 ---
 
-## 3. Standalone Prototype Demo Routes
+## 3. Interactive Enquiry Simulator Routes
 
-Used by the **Quick Prototype** UI tab to test extraction and deterministic quote math against `fixtures/products.csv`: `GET /v1/prototype/fixtures`, `POST /v1/prototype/process-enquiry`, and `POST /v1/prototype/recalculate`.
+Used by the **Enquiry Simulator** UI tab to test live Groq or offline deterministic extraction and quote math against catalog fixtures: `GET /v1/prototype/fixtures`, `POST /v1/prototype/process-enquiry`, and `POST /v1/prototype/recalculate`.

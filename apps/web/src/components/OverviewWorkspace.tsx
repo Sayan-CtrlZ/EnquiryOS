@@ -338,9 +338,9 @@ export function OverviewWorkspace({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Assignee</Label>
+          <Label htmlFor="ov-assignee" className="text-xs text-muted-foreground">Assignee</Label>
           <Select value={ownerFilter} onValueChange={setOwnerFilter}>
-            <SelectTrigger aria-label="Filter by assignee" className="w-full text-xs">
+            <SelectTrigger id="ov-assignee" aria-label="Filter by assignee" className="w-full text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -355,9 +355,9 @@ export function OverviewWorkspace({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Channel</Label>
+          <Label htmlFor="ov-channel" className="text-xs text-muted-foreground">Channel</Label>
           <Select value={channelFilter} onValueChange={setChannelFilter}>
-            <SelectTrigger aria-label="Filter by channel" className="w-full text-xs">
+            <SelectTrigger id="ov-channel" aria-label="Filter by channel" className="w-full text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -6,26 +6,23 @@
 
 ## 1. Continuous Integration Gates (GitHub Actions)
 
-Every pull request and `main` branch push will run staged checks as modules are introduced:
+Implemented in [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml) on every pull request and push to `main` / `master`:
 
-1. **Static Checks:**
-   - Python formatting & linting (`ruff`) + type checking (`mypy`/`pyright`)
-   - Frontend TypeScript type check (`tsc --noEmit`), lint, and Vite production build
-   - Secret/credential scan (prevent `.env` or key leaks)
-2. **Database & Unit Suite (`tests/unit/`):**
-   - Alembic migration upgrade/downgrade smoke check (Module 02+)
-   - Deterministic decimal pricing, size validation, deadline parsing, and offline mock extraction tests
-3. **Integration & Isolation Suite (`tests/integration/`):**
-   - Idempotent message ingestion and `409` optimistic locking checks (Module 02+)
-   - Multi-tenant isolation (`Supplier A` vs `Supplier B`) and prompt-injection safety checks (Module 03–04+)
-   - Stale quote approval invalidation and outbox replay checks (Module 05–06+)
-4. **Evaluation Smoke Suite (`evals/`, Module 09+):**
-   - Fast deterministic workflow/RAG regression check using versioned fixtures; **critical safety regressions block merge/deployment**.
+1. **Gate 1 — Static Checks, Build & Secret Hygiene:**
+   - Secret scan rejecting tracked `.env` files, `gsk_`/`sk-` tokens, or hardcoded database credentials
+   - Python linting (`ruff`) and strict type verification (`mypy --strict`, `pyrefly`)
+   - Frontend TypeScript check (`tsc --noEmit`), ESLint, and Vite production bundle build
+2. **Gate 2 — Database Migrations & Unit Suite:**
+   - Alembic migration `upgrade head` → `downgrade -1` → `upgrade head` smoke verification against live PostgreSQL + `pgvector`
+   - Unit test suite (`tests/unit/`): decimal arithmetic, deadline parsing, 4K context budgeting, and queue resilience
+3. **Gate 3 — Integration, Multi-Tenant Isolation & E2E Acceptance:**
+   - PostgreSQL RLS tenant isolation, RBAC enforcement, `409` optimistic locking, stale approval invalidation, transactional outbox replay, and Modules `01`–`12` acceptance tests (`tests/integration/` & `tests/e2e/`)
+4. **Gate 4 — Evaluation Regression Smoke & Immutable Delivery:**
+   - Fast deterministic eval gate checking pricing, isolation, and citation grounding invariants prior to immutable SHA-tagged container image packaging and Vercel production deployment.
 
 ---
 
 ## 2. Continuous Delivery Rules
 
-- Build and push tagged `web`, `api`, and `worker` container images from verified commits.
-- Deploy identical image tags to staging first, run migration and health-check verification, then promote to production/pilot with explicit approval.
-- Maintain tested rollback procedures to revert container tags and safely handle schema compatibility.
+- Vercel Git integration automatically builds and deploys `apps/web` + `api/index.py` on `master` pushes once checks succeed, while GitHub Actions validates SHA-tagged Docker image builds (`infra/Dockerfile.api`, `infra/Dockerfile.worker`, `infra/Dockerfile.web`).
+- Staging promotion enforces Alembic schema verification and `/health` readiness checks; production operates behind an explicit `PilotControl` rollout stage (`shadow` default) and instant kill switch.

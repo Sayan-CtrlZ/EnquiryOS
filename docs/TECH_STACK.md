@@ -1,25 +1,25 @@
 # Technology Stack — EnquiryOS
 
-*Note: Technologies are adopted incrementally per module rather than installed all on Day 1.*
+*Status: Production Architecture Implemented Across Modules 01–12 (Vercel Fluid Compute + Supabase PostgreSQL + Optional Containerized Media Workers).*
 
 ---
 
-## Stack Matrix by Adoption Phase
+## Production Stack Matrix
 
-| Layer | Technology | Introduced In | Purpose |
-|---|---|---|---|
-| **Backend API** | Python 3.12+, FastAPI, Pydantic v2 | Module 01 | Typed HTTP API, validation, SSE streaming, shared domain services |
-| **Frontend UI** | React, TypeScript, Vite, Tailwind CSS, shadcn/ui | Module 01 / 07 | Staff review UI, inbox, pipeline, quotes, and evaluation views |
-| **LLM Gateway** | Groq SDK (`groq`) + Offline Mock (OpenAI/Gemini SDKs planned for comparisons) | Module 01 | Structured extraction, grounded drafting behind provider-agnostic interfaces |
-| **Database & ORM** | PostgreSQL, SQLAlchemy 2.x, Alembic | Module 02 | Persistent enquiries, `field_history`, products, rates, quotes, audit logs |
-| **Auth & Sessions** | Managed sign-in or secure server sessions + RBAC | Module 03 | Tenant membership verification and role enforcement |
-| **Document Parsing** | Docling + OCR | Module 04 | Structure-aware PDF/text/CSV parsing preserving headings, pages, and tables |
-| **Vector & Hybrid Search** | `pgvector`, BGE multilingual embeddings, BGE reranker, BM25 (Postgres FTS → optional OpenSearch) | Module 04 | Hybrid semantic + exact-code retrieval with RRF and reranking |
-| **Object Storage** | S3-compatible storage (e.g., MinIO locally, S3 in cloud) | Module 04 / 06 | Private storage for uploaded PDFs, photos, and audio |
-| **Agent Orchestration** | LangGraph | Module 05 / 08 | Stateful workflow graphs, conditional routing, checkpoints, HITL pauses |
-| **Speech-to-Text** | Faster Whisper | Module 06 | Voice note and call transcription (English, Hindi, Hinglish) |
-| **Queue & Cache** | Redis, Celery | Module 06 / 08 | Background jobs, short-lived run progress, embedding cache, outbox workers |
-| **Observability** | Langfuse (or structured traces), Prometheus, Grafana | Module 07 / 09 / 11 | Token/cost tracing, latency percentiles, worker and queue metrics |
-| **ML & Fine-Tuning** | scikit-learn (TF-IDF + LogReg), PyTorch, Hugging Face, PEFT (LoRA/QLoRA), vLLM (optional GPU) | Module 10 | Intent classifier baselines, compact encoder training, cost/latency study |
-| **Testing & Evals** | Pytest, Playwright/E2E, RAGAS / custom eval harnesses | Module 01 / 09 | Unit, integration, tenant-isolation, replay, and retrieval/grounding checks |
-| **Containers & CI/CD** | Docker, Docker Compose, GitHub Actions | Module 11 / 12 | Reproducible local stacks, CI gates, staging/production parity |
+| Layer | Implemented Technologies | Role in Production Architecture |
+|---|---|---|
+| **Frontend Workspace** | React `19`, TypeScript `5.8`, Vite `7`, Tailwind CSS `4`, `shadcn/ui`, Radix UI, `@fontsource-variable/geist`, `lucide-react` | 11 role-aware staff views, split-pane ticket & evidence inspectors, YouTube-style skeleton loading, scoped client cache, dark/light theme, mobile-responsive navbar |
+| **Backend API & Docs** | Python `3.12+`, FastAPI `1.0.0`, Pydantic v2, Pydantic Settings, `uvicorn`, `fpdf2`, `python-multipart` | Strictly typed `/v1` API, `X-Correlation-ID` propagation, optimistic `409` concurrency, deterministic `Decimal` quoting engine, and downloadable PDF quote drafts |
+| **LLM Gateway & Agents** | Groq Python SDK (`openai/gpt-oss-20b`), LangGraph `1.0+`, Custom 4,000-Token Budget Packer, Offline Fixture Adapter | Schema-validated intake extraction with exact message spans, stateful tool routing (`check_stock`, `get_rate`, `calculate_quote`, `search_knowledge`), checkpoint recovery, and offline deterministic CI verification |
+| **Knowledge RAG & Media** | PostgreSQL `pgvector` (`HNSW` cosine), PostgreSQL GIN FTS (`rank-bm25`), `BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`, `Docling`, `pypdf`, `faster-whisper` (`small`/`int8`) | Incremental SHA-256 section-diff indexing, hybrid semantic + exact SKU retrieval with RRF & cross-encoder reranking, citation abstention gating, EN/HI/Hinglish STT, and physical fabric sample review gates |
+| **ML Classification Ladder** | `scikit-learn` (TF-IDF + Logistic Regression), PyTorch, Hugging Face `Transformers`, `PEFT` (LoRA & Dynamic INT8 Quantization) | 10-class intent triage (`route_only`), validation-frozen confidence thresholds (`tau=0.75`), mandatory escalation for sensitive intents, and fallback-adjusted cost/latency benchmarking |
+| **Database & Persistence** | Supabase / PostgreSQL `16–17`, SQLAlchemy `2.x`, Alembic (`0001`–`0011`), PostgreSQL Row-Level Security (`app.current_organisation_id`) | Multi-tenant isolation, `field_history`, rate/inventory snapshots, approvals, outbox, audit trails, eval runs, DLQ tracker, and pilot controls |
+| **Queues, Cache & Storage** | Redis `7`, Celery `5.4+` (`default` / `media` / `dlq` queues), S3-Compatible Storage (`MinIO` / S3 / R2 / Vercel `/tmp` scratch) | Tenant `(organisation_id, model, sha256)` embedding cache, run progress telemetry, isolated heavy-media worker queues, and private attachment storage |
+| **Cloud, Observability & CI** | Vercel Edge CDN + Python 3.12 Fluid Compute (`bom1`), Docker & Docker Compose, Nginx TLS, Prometheus `/metrics` & alert rules, GitHub Actions (`ruff`, `mypy`, `pyrefly`, `pytest`, Vite build) | Same-origin global edge + serverless execution, isolated container builds, per-org RPM/`429` backpressure, secret hygiene, and automated 4-gate CI/CD |
+
+---
+
+## Runtime Profiles
+
+- **Cloud Serverless Profile (`Vercel + Supabase`):** Bundles core runtime packages (`< 500 MB`, measured `364.24 MB`), routes `/v1/*`, `/health`, and `/metrics` through [api/index.py](../api/index.py) with `DB_USE_NULLPOOL=true` over Supabase's IPv4 pooler, runs live Groq extraction, and operates safely in Shadow Mode (`ENABLE_EXTERNAL_SENDS=false`).
+- **Full Worker Container Profile ([docker-compose.yml](../infra/docker-compose.yml)):** Installs optional `--extra rag-local` and `--extra media-local` dependencies (`Docling`, `sentence-transformers`, `faster-whisper`) inside `worker-media` alongside persistent `QueuePool` Postgres, Redis, and MinIO object storage.

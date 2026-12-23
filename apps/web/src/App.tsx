@@ -462,45 +462,43 @@ export function App() {
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
       <header className="sticky top-0 z-20 w-full border-b bg-background/95 backdrop-blur-xs">
         <div className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <EnquiryOSLogo size="sm" className="shrink-0" />
+          <EnquiryOSLogo size="sm" className="order-1 shrink-0" />
 
-            <nav
-              aria-label="Primary workspace navigation"
-              className="flex max-w-full items-center overflow-x-auto rounded-xl border bg-muted/40 p-1"
-            >
-              {(
-                [
-                  { id: "overview" as const, label: "Overview" },
-                  { id: "tickets" as const, label: "Inbox" },
-                  { id: "pipeline" as const, label: "Pipeline" },
-                  { id: "products" as const, label: "Products & Quotes" },
-                  { id: "knowledge" as const, label: "Knowledge" },
-                  { id: "quality" as const, label: "Quality & Evals" },
-                  { id: "intent" as const, label: "Intent Routing" },
-                  { id: "scale" as const, label: "Scale & Recovery" },
-                  ...(canOpenPilot ? [{ id: "pilot" as const, label: "Pilot & Ops" }] : []),
-                  ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
-                  { id: "prototype" as const, label: "Quick Prototype" },
-                ]
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => selectView(tab.id)}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
-                    activeView === tab.id
-                      ? "bg-background text-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-          </div>
+          <nav
+            aria-label="Primary workspace navigation"
+            className="order-3 flex w-full items-center overflow-x-auto rounded-xl border bg-muted/40 p-1 lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1"
+          >
+            {(
+              [
+                { id: "overview" as const, label: "Overview" },
+                { id: "tickets" as const, label: "Inbox" },
+                { id: "pipeline" as const, label: "Pipeline" },
+                { id: "products" as const, label: "Products & Quotes" },
+                { id: "knowledge" as const, label: "Knowledge" },
+                { id: "quality" as const, label: "Quality & Evals" },
+                { id: "intent" as const, label: "Intent Routing" },
+                { id: "scale" as const, label: "Scale & Recovery" },
+                ...(canOpenPilot ? [{ id: "pilot" as const, label: "Pilot & Ops" }] : []),
+                ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
+                { id: "prototype" as const, label: "Enquiry Simulator" },
+              ]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => selectView(tab.id)}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+                  activeView === tab.id
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="order-2 flex shrink-0 items-center gap-2.5 lg:order-3">
             {session ? (
               <div className="flex items-center gap-2">
                 <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -630,6 +628,7 @@ export function App() {
                   <Input
                     id="login-email"
                     type="email"
+                    autoComplete="username"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     required
@@ -642,6 +641,7 @@ export function App() {
                   <Input
                     id="login-password"
                     type="password"
+                    autoComplete="current-password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     required
@@ -654,8 +654,8 @@ export function App() {
               </Button>
 
               <p className="font-mono-tabular text-[11px] leading-relaxed text-muted-foreground">
-                Seeded local roles: rep@enquiryos.local · lead@enquiryos.local ·
-                admin@enquiryos.local
+                Workspace roles (synthetic catalog data): rep@enquiryos.local ·
+                lead@enquiryos.local · admin@enquiryos.local
               </p>
             </form>
           </div>
@@ -803,15 +803,11 @@ export function App() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="mock" className="text-xs">
-                      mock (offline)
+                    <SelectItem value="groq" disabled={health !== null && !health.groq_configured} className="text-xs">
+                      Groq Live {health?.groq_configured ? "(openai/gpt-oss-20b)" : "(no key)"}
                     </SelectItem>
-                    <SelectItem
-                      value="groq"
-                      disabled={health !== null && !health.groq_configured}
-                      className="text-xs"
-                    >
-                      groq {health?.groq_configured ? "(live)" : "(no key)"}
+                    <SelectItem value="mock" className="text-xs">
+                      Offline Fixture Adapter (deterministic)
                     </SelectItem>
                   </SelectContent>
                 </Select>

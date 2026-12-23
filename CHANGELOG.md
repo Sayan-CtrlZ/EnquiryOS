@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Production Vercel + Supabase Deployment & Enterprise Documentation:**
+  - Deployed EnquiryOS live as a unified single-origin project (`apps/web` Edge CDN + `api/index.py` Python 3.12 Fluid Compute in `bom1`) backed by live Supabase PostgreSQL + `pgvector` + RLS (`0011_module12_pilot`) and live Groq (`openai/gpt-oss-20b`) structured extraction (`NullPool` pooler connection, `/tmp/enquiryos_storage` runtime path, HTTPS `Secure` cookies).
+  - Polished production UI/API metadata (`apps/api/main.py` v1.0.0, renamed **Enquiry Simulator** tab with mobile-responsive flex-wrap navigation bar, accessible filter/login form labels & `autoComplete` hints, clear live Groq vs. offline fixture labels).
+  - Rewrote [README.md](README.md) and aligned enterprise documentation ([ARCHITECTURE.md](docs/ARCHITECTURE.md), [TECH_STACK.md](docs/TECH_STACK.md), [DESIGN.md](docs/DESIGN.md), [API.md](docs/engineering/API.md), [LLM.md](docs/ai/LLM.md), [CI_CD.md](docs/infrastructure/CI_CD.md), [MONITORING.md](docs/infrastructure/MONITORING.md)) to match the implemented end-to-end platform.
+
 ### Added
 - **Module 12 (Deploy a controlled pilot):**
   - Database schema ([db/models.py](db/models.py)) and Alembic migration `0011_module12_pilot` adding `pilot_controls`, `pilot_issues`, and `backup_restore_drills` with PostgreSQL RLS, plus default `shadow` / `kill_switch_active=True` pilot controls and tracked baseline issues (`PLT-001`, `PLT-002`) in [db/seed.py](db/seed.py).

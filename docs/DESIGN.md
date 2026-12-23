@@ -23,14 +23,14 @@ EnquiryOS should feel fast, quiet, and operationally trustworthy—inspired by *
 
 ## 3. Core Workspace Screens (Module 01 → Module 07)
 
-### Module 01 Prototype (Start Here)
-- Single clean workspace with:
-  - Raw buyer message input (plus optional fixture selector / scenario loader)
-  - Original message preservation panel
+### Live Extraction Sandbox Architecture
+- Dedicated side-by-side workspace supporting immediate enquiry evaluation without requiring ticket ingestion first:
+  - Raw buyer message composer (plus optional prior-message follow-up & scenario presets)
+  - Original message preservation with clickable evidence span highlighting
   - Editable structured extraction panel (`product`, `colour`, `material`, `GSM`, `size split`, `printing`, `destination`, `deadline`, `total`)
   - Validation issues & generated concise clarification question
   - Deterministic quote breakdown (`line calculations`, `goods subtotal`, `unconfirmed freight/tax/delivery`, `stock timestamp`)
-  - Disabled **Send** action + elapsed time and model usage readout
+  - Provider selector (`Groq Live (openai/gpt-oss-20b)` or `Offline Fixture Adapter`), elapsed latency & token usage readout
 
 ### Implemented Workspace Navigation (`apps/web`, Modules 01–12)
 | Screen | Primary Purpose |
@@ -45,7 +45,7 @@ EnquiryOS should feel fast, quiet, and operationally trustworthy—inspired by *
 | **Scale & Recovery** | Staged `1/10/50` 2-org load runner, before/after optimization A/B, 5 crash/retry/DLQ/outbox/quota drills, index scale probe, and job tracker. |
 | **Pilot & Ops** | Instant external-send kill switch, rollout stages (`shadow`/`draft_only`/`limited_approved_sends`), readiness alerts, DLQ job recovery, quote citation tracer, verifiable erasure, isolated backup restoration, and named-owner issues register. |
 | **Admin & Audit** | Staff roles, redacted audit trail viewer, retention & reminder policy controls, and channel connector status. |
-| **Quick Prototype** | Interactive extraction & deterministic `Decimal` quotation sandbox backed by `fixtures/products.csv` and `fixtures/enquiries.json`. |
+| **Enquiry Simulator** | Interactive extraction & deterministic `Decimal` quotation sandbox backed by live Groq / offline fixture evaluation against catalog SKUs and tier rates. |
 
 ---
 

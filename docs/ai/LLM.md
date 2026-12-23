@@ -29,10 +29,9 @@ All model interactions go through four focused interfaces:
 
 ## 3. Supported Providers & Modes
 
-- **`mock` (Mandatory Offline Adapter):** Returns deterministic, fixture-pinned responses for Module 01+ unit/integration tests and CI pipelines without network access or API spend.
-- **Primary Hosted Provider (Module 01):** Implement one live SDK adapter first (OpenAI or Google Gemini SDK), wrapped with timeouts, token/cost accounting, and correlation IDs.
-- **Secondary Hosted Provider (Comparison):** Added when running cross-provider benchmark comparisons in Module 09+.
-- **Self-Hosted Small Models (Module 10+):** Compact encoder classifier (PyTorch / Hugging Face) and optional LoRA/QLoRA / vLLM serving for cost and latency experiments.
+- **Primary Hosted LLM Provider (`groq`):** Live Groq Python SDK integration (`openai/gpt-oss-20b` default) wrapped with strict request timeouts, token/cost accounting, and `correlation_id` logging.
+- **Deterministic Offline Adapter (`mock`):** Returns fixture-pinned responses for zero-cost offline CI verification (`tests/unit/`, `tests/integration/`, `tests/e2e/`) and deterministic regression benchmarking.
+- **Self-Hosted Small Models (`intent_routing/`):** `TF-IDF + Logistic Regression`, compact PyTorch / Hugging Face `BertForSequenceClassification` (FP32 and Dynamic INT8 quantized), and PEFT LoRA adapters evaluated across `evals/intent_v1` in strictly `route_only` mode.
 
 ---
 
