@@ -14,6 +14,6 @@
     { "source": "/v1/(.*)", "destination": "/api/index" },
     { "source": "/health", "destination": "/api/index" },
     { "source": "/metrics", "destination": "/api/index" },
-    { "source": "/((?!v1/|health|metrics|api/|assets/).*)", "destination": "/index.html" }
+    { "source": "/((?!v1/|health$|metrics$|api/|assets/|favicon\\.svg$|logo.*\\.svg$).*)", "destination": "/index.html" }
   ]
 }

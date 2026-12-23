@@ -1,5 +1,12 @@
 """Vercel Python Serverless ASGI entrypoint exposing the EnquiryOS FastAPI app."""
 
-from apps.api.main import app
+import sys
+from pathlib import Path
+
+_ROOT = str(Path(__file__).resolve().parent.parent)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from apps.api.main import app  # noqa: E402
 
 __all__ = ["app"]
