@@ -69,7 +69,7 @@ export function EnquiryPreview() {
                 <motion.span
                   layoutId={reduced ? undefined : "enquiry-selection"}
                   transition={{ type: "spring", stiffness: 350, damping: 32 }}
-                  className="absolute inset-0 rounded-2xl bg-white/[0.08] shadow-[inset_0_1px_1px_#ffffff24]"
+                  className="absolute inset-0 rounded-2xl bg-white/[0.05] shadow-[inset_0_1px_1px_#ffffff18]"
                 />
               )}
               <Icon className="size-5" />
@@ -81,8 +81,8 @@ export function EnquiryPreview() {
       </div>
 
       <ParallaxOffset from={22} to={-20}>
-        <div className="pointer-events-none absolute inset-6 rounded-full bg-white/[0.08] blur-3xl" />
-        <div className="liquid-glass rounded-3xl p-6 sm:p-9">
+        <div className="pointer-events-none absolute inset-6 rounded-full bg-white/[0.035] blur-3xl" />
+        <div className="liquid-glass glass-panel rounded-3xl p-6 sm:p-9">
           <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
             <span>Sample inbox</span>
             <span className="inline-flex items-center gap-1.5"><LockKeyhole size={13} /> Preview only</span>

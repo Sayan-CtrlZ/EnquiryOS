@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
   CheckCircle2,
@@ -15,7 +15,7 @@ import {
   WebChatColorIcon,
   WhatsAppColorIcon,
 } from "@/components/ui/brand-icons";
-import GlassFolder, { type FolderFile } from "@/components/ui/glass-folder-cards";
+import GlassFolder, { type ArtRecipe, type FolderFile } from "@/components/ui/glass-folder-cards";
 import { PeakChart } from "@/components/ui/peak-chart";
 import { RetainerSolutionShowcase, type ChannelToolId } from "@/components/ui/retainer-solution-showcase";
 import { ShinyButton } from "@/components/ui/shiny-button";
@@ -133,8 +133,18 @@ const CATALOG_FOLDER_FILES: FolderFile[] = [
   { name: "Sample_Policy.txt", meta: "GSM Rules" },
 ];
 
+const midnightArt: ArtRecipe = {
+  style: "marble",
+  colors: ["#020307", "#090f1b", "#142b50", "#04070d", "#102040", "#254c83", "#060d19"],
+  scale: 0.7,
+  warp: 3.4,
+  angle: 2.1,
+  gloss: 0.15,
+  veins: 0.18,
+};
+
 const FOLLOW_UP_FOLDER_FILES: FolderFile[] = [
-  { name: "Al-Noor · Quote #104", meta: "Awaiting reply", art: "verdant" },
+  { name: "Al-Noor · Quote #104", meta: "Awaiting reply", art: midnightArt },
   { name: "Horizon · Size split", meta: "Confirm quantities", art: "glacier" },
   { name: "Dubai · Dispatch", meta: "Check delivery date" },
   { name: "Sample request", meta: "Reminder scheduled", art: "obsidian" },
@@ -178,6 +188,28 @@ const TARGET_SPEED_SERIES: Record<string, { data: number[]; labels: string[]; va
     value: 25,
   },
 };
+
+function WorkflowCard({ index, children }: { index: 0 | 1 | 2; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.article
+      initial={reduced ? false : {
+        opacity: 0,
+        y: 30,
+        rotateX: 12,
+        rotateY: (1 - index) * 7,
+        scale: 0.97,
+      }}
+      style={{ transformPerspective: 950 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.55, delay: index * 0.07, ease: [0.2, 0.8, 0.2, 1] }}
+      className="liquid-glass glass-panel flex h-full flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5"
+    >
+      {children}
+    </motion.article>
+  );
+}
 
 export function LandingPage({ onSignInClick }: LandingPageProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -334,7 +366,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
             </button>
             <ShinyButton
               size="sm"
-              className="px-5! py-2.5! text-[13px]!"
+              className="px-3! py-2! text-xs! md:px-5! md:py-2.5! md:text-[13px]!"
               label="Get Started"
               onClick={onSignInClick}
               fillColor="#000000"
@@ -655,7 +687,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
             <GlassFolder
               label="Follow-ups"
               tone="dark"
-              art="verdant"
+              art={midnightArt}
               seed={17}
               width={folderWidth}
               action="none"
@@ -704,7 +736,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
 
         <div className="mx-auto mt-10 grid max-w-md gap-5 min-[900px]:max-w-none min-[900px]:grid-cols-3">
           <ParallaxOffset from={24} to={-12} className="h-full">
-            <article className="liquid-glass h-full flex flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5">
+            <WorkflowCard index={0}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Receive
@@ -739,11 +771,11 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
                   );
                 })}
               </div>
-            </article>
+            </WorkflowCard>
           </ParallaxOffset>
 
           <ParallaxOffset from={42} to={-21} className="h-full">
-            <article className="liquid-glass h-full flex flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5">
+            <WorkflowCard index={1}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Draft
@@ -763,11 +795,11 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
                   </div>
                 ))}
               </div>
-            </article>
+            </WorkflowCard>
           </ParallaxOffset>
 
           <ParallaxOffset from={30} to={-15} className="h-full">
-            <article className="liquid-glass h-full flex flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5">
+            <WorkflowCard index={2}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Approve
@@ -802,7 +834,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
                   </span>
                 </div>
               </div>
-            </article>
+            </WorkflowCard>
           </ParallaxOffset>
         </div>
       </section>

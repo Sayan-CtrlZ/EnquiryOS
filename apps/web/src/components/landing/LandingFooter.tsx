@@ -34,8 +34,8 @@ export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
         </ParallaxOffset>
       </div>
       <div className="mx-auto max-w-7xl px-5 pt-16 sm:px-8">
-        <div className="flex flex-col items-start justify-between gap-7 py-8 md:flex-row md:items-center md:py-14">
-          <h2 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+        <div className="footer-invite flex flex-col items-start justify-between gap-5 pt-8 pb-4 md:flex-row md:items-center md:pb-[clamp(1rem,4svh,3.5rem)]">
+          <h2 className="text-[clamp(1.875rem,9vw,2.25rem)] leading-tight font-semibold tracking-tight md:text-5xl">
             Ready to draft<br />your next quote?
           </h2>
           <button
@@ -47,17 +47,17 @@ export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-5 gap-y-10 py-12 md:grid-cols-[2fr_1fr_1fr] md:py-16">
-          <div className="col-span-2 md:col-span-1">
+        <div className="footer-links grid grid-cols-2 gap-x-5 gap-y-6 py-6 md:grid-cols-[2fr_1fr_1fr] md:py-[clamp(1rem,4svh,4rem)]">
+          <div className="footer-brand col-span-2 md:col-span-1">
             <div className="flex items-center gap-3 text-xl font-semibold tracking-tight">
               <EnquiryOSIcon className="size-8" /> QuoteKnit
             </div>
-            <p className="mt-4 max-w-72 text-sm leading-6 text-zinc-400">
+            <p className="mt-3 max-w-72 text-sm leading-6 text-zinc-400">
               One workspace for buyer enquiries, stock checks and quote approvals.
             </p>
             <a
               href={repository}
-              className="mt-6 inline-flex items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
+              className="mt-4 inline-flex items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
             >
               <Github aria-hidden="true" size={17} /> GitHub
               <ArrowUpRight aria-hidden="true" size={14} />
@@ -81,14 +81,14 @@ export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
           </nav>
         </div>
 
-        <div aria-hidden="true" className="overflow-hidden text-center select-none">
-          <ParallaxOffset from={48} to={-32}>
-            <span className="block bg-gradient-to-b from-zinc-500 via-zinc-800 to-black bg-clip-text pb-4 text-[min(18vw,14rem)] leading-none font-semibold tracking-[-0.075em] text-transparent">
+        <div aria-hidden="true" className="footer-wordmark overflow-hidden text-center select-none">
+          <ParallaxOffset from={28} to={-24}>
+            <span className="block bg-gradient-to-b from-zinc-500 via-zinc-800 to-black bg-clip-text pb-4 text-[min(18vw,24svh,14rem)] leading-none font-semibold tracking-[-0.075em] text-transparent">
               QuoteKnit
             </span>
           </ParallaxOffset>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-4 py-6 text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 md:py-5 text-xs text-zinc-400">
           <span>© {new Date().getFullYear()} Sayan Shil</span>
           <a href={`${repository}/blob/master/LICENSE`} className="hover:text-white">MIT License</a>
           <button type="button" onClick={() => onNavigate("top")} className="ml-auto inline-flex items-center gap-2 hover:text-white">

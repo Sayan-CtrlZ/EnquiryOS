@@ -108,7 +108,7 @@ function ChannelBadge({
   return (
     <span className="inline-flex items-center gap-2.5 select-none max-sm:flex-col max-sm:gap-1">
       <Icon className="size-4.5 shrink-0" />
-      <span className="text-[14.5px] font-medium tracking-[-0.02em] leading-none max-sm:text-[11px]">
+      <span className="text-[14.5px] font-medium tracking-[-0.02em] leading-none max-sm:text-[clamp(10px,3vw,12px)]">
         {label}
       </span>
     </span>
@@ -406,7 +406,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
         <h2
           id={`${uid}-heading`}
           className={cn(
-            "mt-4 text-[28px] font-semibold leading-[1.12] tracking-[-0.032em] sm:text-[38px] lg:text-[44px]",
+            "mt-4 text-[clamp(22px,6.6vw,28px)] text-balance sm:text-wrap font-semibold leading-[1.12] tracking-[-0.032em] sm:text-[38px] lg:text-[44px]",
             themeClass("text-[#18181F]", "text-white", "dark:text-white"),
           )}
         >
@@ -925,7 +925,6 @@ export const RetainerSolutionShowcase = React.forwardRef<
               whileInView={revealInView}
               viewport={viewOnce}
               transition={{ duration: 0.45, delay: 0.32, ease: SMOOTH_EASE }}
-              className="col-span-2 sm:col-span-1"
             >
               <button
                 type="button"
@@ -982,13 +981,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <div
                   className={cn(
-                    "flex items-center justify-center gap-3 rounded-full px-7 py-3.5",
+                    "flex items-center justify-center gap-3 rounded-full px-7 py-3.5 max-md:gap-2 max-md:px-5 max-md:py-2.5",
                     "bg-gradient-to-b from-[#232329] via-[#121216] to-[#08080a] text-white",
                     "shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),inset_0_-2px_6px_rgba(0,0,0,0.75)]",
                   )}
                 >
-                  <EnquiryOSIcon className="size-5.5 text-white" />
-                  <span className="text-[19px] font-semibold tracking-[-0.025em] leading-none">
+                  <EnquiryOSIcon className="size-5.5 text-white max-md:size-5" />
+                  <span className="text-[19px] max-md:text-base font-semibold tracking-[-0.025em] leading-none">
                     {hubLabel}
                   </span>
                 </div>
@@ -1045,7 +1044,6 @@ export const RetainerSolutionShowcase = React.forwardRef<
               whileInView={revealInView}
               viewport={viewOnce}
               transition={{ duration: 0.45, delay: 0.32, ease: SMOOTH_EASE }}
-              className="col-span-2 sm:col-span-1"
             >
               <button
                 type="button"

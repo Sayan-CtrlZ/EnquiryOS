@@ -1,0 +1,58 @@
+.brand-intro {
+  background-image: radial-gradient(ellipse 45% 48% at center, #131315, transparent);
+  animation: intro-reveal 420ms 1.95s ease-in-out forwards;
+}
+
+.brand-intro-orbit {
+  filter: drop-shadow(0 0 13px #ffffff36);
+  animation: intro-orbit 1.34s ease-in-out both;
+}
+
+/* Settle the two loops at opposite corners before drawing the routing slash. */
+.brand-intro .luma-spin > span {
+  animation-duration: 2.4s;
+  animation-iteration-count: 0.5;
+  animation-fill-mode: forwards;
+}
+
+.brand-intro .luma-spin > span + span {
+  animation-delay: -1.2s;
+  animation-iteration-count: 1;
+}
+
+.brand-intro-mark {
+  filter: drop-shadow(0 0 18px #ffffff36);
+}
+
+.brand-intro-mark path {
+  stroke-dasharray: 26;
+  animation: intro-draw 460ms 1.08s cubic-bezier(.2,.75,.25,1) both;
+}
+
+.brand-intro-mark path:nth-child(2) {
+  animation-delay: 1.27s;
+}
+
+.brand-intro-name {
+  animation: intro-name 450ms 1.19s cubic-bezier(.2,.75,.25,1) both;
+}
+
+@keyframes intro-orbit {
+  0% { opacity: 0; transform: scale(.78); }
+  16%, 80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.94); }
+}
+
+@keyframes intro-draw {
+  from { stroke-dashoffset: 26; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes intro-name {
+  from { opacity: 0; transform: translateY(8px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes intro-reveal {
+  to { opacity: 0; visibility: hidden; }
+}
