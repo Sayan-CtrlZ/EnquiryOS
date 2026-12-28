@@ -1299,7 +1299,7 @@ export function TicketsWorkspace({
                 ) : null}
                 {detail.stage === "approved" && detail.active_quote ? (
                   detail.permitted_actions.includes("send_quote") ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Select value={sendChannel} onValueChange={setSendChannel}>
                         <SelectTrigger size="sm" className="w-36 font-mono-tabular text-xs">
                           <SelectValue />

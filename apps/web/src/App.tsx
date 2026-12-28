@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   Check,
-  Cookie,
   Copy,
   Lock,
   LogOut,
+  Menu,
   Moon,
   Play,
   RefreshCw,
   Sun,
+  X,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +47,7 @@ import { QualityWorkspace } from "./components/QualityWorkspace";
 import { QuotePanel } from "./components/QuotePanel";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketsWorkspace } from "./components/TicketsWorkspace";
-import { PrototypeResultSkeleton, WorkspaceBootSkeleton } from "./components/WorkspaceSkeletons";
+import { PrototypeResultSkeleton } from "./components/WorkspaceSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   clearTenantCache,
@@ -86,21 +87,60 @@ const DEFAULT_REFERENCE_TIME = "2026-12-22T10:00:00+04:00";
 const DEFAULT_TIMEZONE = "Asia/Dubai";
 const DEFAULT_MESSAGE =
   "Can you quote 500 black cotton T-shirts, 220 GSM, 200 M, 300 L, plain, delivered to Dubai before 15 January 2027?";
+const DEFAULT_LOGIN_EMAIL = "lead@enquiryos.local";
+const DEFAULT_LOGIN_PASSWORD = "enquiryos-dev-pass";
+
+const DEMO_ACCOUNTS = [
+  { email: "rep@enquiryos.local", role: "Sales Rep" },
+  { email: "lead@enquiryos.local", role: "Approver" },
+  { email: "admin@enquiryos.local", role: "Admin" },
+] as const;
+
+const VIEW_PATHS: Record<ActiveWorkspaceView, string> = {
+  overview: "/overview",
+  tickets: "/inbox",
+  pipeline: "/pipeline",
+  products: "/products",
+  knowledge: "/knowledge",
+  quality: "/quality",
+  intent: "/intent",
+  scale: "/scale",
+  pilot: "/pilot",
+  governance: "/governance",
+  prototype: "/simulator",
+};
+
+function getViewFromPathname(pathname: string): ActiveWorkspaceView | null {
+  const normalized = pathname.replace(/\/+$/, "").toLowerCase();
+  if (!normalized || normalized === "/") return null;
+  if (normalized === "/tickets") return "tickets";
+  if (normalized === "/prototype") return "prototype";
+  for (const [view, path] of Object.entries(VIEW_PATHS)) {
+    if (path === normalized) {
+      return view as ActiveWorkspaceView;
+    }
+  }
+  return null;
+}
 
 export function App() {
   const [isDark, setIsDark] = useState<boolean>(() =>
     document.documentElement.classList.contains("dark"),
   );
-  const [activeView, setActiveView] = useState<ActiveWorkspaceView>(
-    () => getCookiePref("activeView") ?? "overview",
-  );
+  const [activeView, setActiveView] = useState<ActiveWorkspaceView>(() => {
+    if (typeof window !== "undefined") {
+      const fromPath = getViewFromPathname(window.location.pathname);
+      if (fromPath) return fromPath;
+    }
+    return getCookiePref("activeView") ?? "overview";
+  });
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
-  const [cookieDrawerOpen, setCookieDrawerOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
-  const [loginEmail, setLoginEmail] = useState<string>("lead@enquiryos.local");
-  const [loginPassword, setLoginPassword] = useState<string>("");
+  const [loginEmail, setLoginEmail] = useState<string>(DEFAULT_LOGIN_EMAIL);
+  const [loginPassword, setLoginPassword] = useState<string>(DEFAULT_LOGIN_PASSWORD);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
@@ -169,18 +209,48 @@ export function App() {
     }
   }
 
-  function handleAuthInvalid() {
+  const handleAuthInvalid = useCallback(() => {
     clearTenantCache();
     setSession(null);
-  }
+    setMobileMenuOpen(false);
+  }, []);
 
-  function selectView(nextView: ActiveWorkspaceView) {
+  const selectView = useCallback((nextView: ActiveWorkspaceView) => {
     setActiveView(nextView);
     setCookiePref("activeView", nextView);
+    setMobileMenuOpen(false);
     if (nextView !== "tickets") {
       setFocusedTicketId(null);
     }
-  }
+    if (typeof window !== "undefined") {
+      const targetPath = VIEW_PATHS[nextView] ?? "/overview";
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view: nextView }, "", targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
+
+  useEffect(() => {
+    function handlePopState() {
+      const fromPath = getViewFromPathname(window.location.pathname);
+      setActiveView(fromPath ?? "overview");
+      setMobileMenuOpen(false);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -256,7 +326,19 @@ export function App() {
     try {
       const authenticated = await loginStaff(loginEmail, loginPassword);
       setSession(authenticated);
-      setLoginPassword("");
+      setMobileMenuOpen(false);
+      const allowsPilot =
+        authenticated.membership.role === "admin" ||
+        authenticated.membership.role === "approver";
+      const allowsGovernance =
+        authenticated.capabilities.includes("audit:read") ||
+        authenticated.capabilities.includes("admin:manage");
+      const targetView =
+        (activeView === "pilot" && !allowsPilot) ||
+        (activeView === "governance" && !allowsGovernance)
+          ? "overview"
+          : activeView;
+      selectView(targetView);
       if (!health?.database_ready) {
         fetchHealth().then(setHealth).catch(() => {});
       }
@@ -275,8 +357,13 @@ export function App() {
     }
     clearTenantCache();
     setSession(null);
-    if (activeView === "governance") {
-      selectView("overview");
+    setMobileMenuOpen(false);
+    setLoginEmail(DEFAULT_LOGIN_EMAIL);
+    setLoginPassword(DEFAULT_LOGIN_PASSWORD);
+    setAuthError(null);
+    setActiveView("overview");
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.history.pushState({}, "", "/");
     }
   }
 
@@ -289,6 +376,32 @@ export function App() {
     session &&
       (session.membership.role === "admin" || session.membership.role === "approver"),
   );
+
+  const navItems = useMemo(
+    () => [
+      { id: "overview" as const, label: "Overview" },
+      { id: "tickets" as const, label: "Inbox" },
+      { id: "pipeline" as const, label: "Pipeline" },
+      { id: "products" as const, label: "Products & Quotes" },
+      { id: "knowledge" as const, label: "Knowledge" },
+      { id: "quality" as const, label: "Quality & Evals" },
+      { id: "intent" as const, label: "Intent Routing" },
+      { id: "scale" as const, label: "Scale & Recovery" },
+      ...(canOpenPilot ? [{ id: "pilot" as const, label: "Pilot & Ops" }] : []),
+      ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
+      { id: "prototype" as const, label: "Enquiry Simulator" },
+    ],
+    [canOpenGovernance, canOpenPilot],
+  );
+
+  const resolvedActiveView: ActiveWorkspaceView =
+    (activeView === "pilot" && !canOpenPilot) ||
+    (activeView === "governance" && !canOpenGovernance)
+      ? "overview"
+      : activeView;
+
+  const activeNavLabel =
+    navItems.find((item) => item.id === resolvedActiveView)?.label ?? "Overview";
 
   const currentStockOverrides = overrideLargeStock280
     ? { "TSH-BLK-220:L": 280 }
@@ -454,128 +567,104 @@ export function App() {
   function openTicketInInbox(ticketId: string) {
     setTabState(getScope(session), "tickets:selectedId", ticketId);
     setFocusedTicketId(ticketId);
-    setActiveView("tickets");
-    setCookiePref("activeView", "tickets");
+    selectView("tickets");
   }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-20 w-full border-b bg-background/95 backdrop-blur-xs">
-        <div className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap lg:px-8">
-          <EnquiryOSLogo size="sm" className="order-1 shrink-0" />
+      <header className="sticky top-0 z-30 w-full border-b bg-background/95 backdrop-blur-xs">
+        <div className="flex min-h-14 w-full items-center justify-between gap-2 px-4 py-2 lg:px-8">
+          <EnquiryOSLogo size="sm" className="shrink-0" />
 
-          <nav
-            aria-label="Primary workspace navigation"
-            className="order-3 flex w-full items-center overflow-x-auto rounded-xl border bg-muted/40 p-1 lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1"
-          >
-            {(
-              [
-                { id: "overview" as const, label: "Overview" },
-                { id: "tickets" as const, label: "Inbox" },
-                { id: "pipeline" as const, label: "Pipeline" },
-                { id: "products" as const, label: "Products & Quotes" },
-                { id: "knowledge" as const, label: "Knowledge" },
-                { id: "quality" as const, label: "Quality & Evals" },
-                { id: "intent" as const, label: "Intent Routing" },
-                { id: "scale" as const, label: "Scale & Recovery" },
-                ...(canOpenPilot ? [{ id: "pilot" as const, label: "Pilot & Ops" }] : []),
-                ...(canOpenGovernance ? [{ id: "governance" as const, label: "Admin & Audit" }] : []),
-                { id: "prototype" as const, label: "Enquiry Simulator" },
-              ]
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => selectView(tab.id)}
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
-                  activeView === tab.id
-                    ? "bg-background text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="order-2 flex shrink-0 items-center gap-2.5 lg:order-3">
-            {session ? (
-              <div className="flex items-center gap-2">
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  {session.user.full_name}
-                </span>
-                <Badge variant="outline" className="text-[11px]">
-                  {session.membership.role}
-                </Badge>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => void handleSignOut()}
-                  aria-label="Sign out"
-                  title="Sign out"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ) : isAuthChecking && activeView !== "prototype" ? (
-              <div className="flex items-center gap-2" aria-hidden="true">
-                <Skeleton className="hidden h-3.5 w-24 sm:block" />
-                <Skeleton className="h-5 w-16 rounded-full" />
-                <Skeleton className="h-8 w-8 rounded-md" />
-              </div>
-            ) : null}
-            {activeView === "prototype" ? (
-              <Select value={selectedScenario} onValueChange={applyScenario}>
-                <SelectTrigger size="sm" aria-label="Load sample scenario" className="w-60 text-xs sm:w-72">
-                  <SelectValue placeholder="Load sample enquiry" />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  <SelectGroup>
-                    <SelectLabel>Acceptance Scenarios</SelectLabel>
-                    <SelectItem value="preset:complete" className="text-xs">
-                      1. Complete Quote (USD 2,100)
-                    </SelectItem>
-                    <SelectItem value="preset:missing" className="text-xs">
-                      2. Missing Size Split
-                    </SelectItem>
-                    <SelectItem value="preset:conflict" className="text-xs">
-                      3. Total Conflict (330 L vs 500)
-                    </SelectItem>
-                    <SelectItem value="preset:stock" className="text-xs">
-                      4. Stock Shortfall (280 L available)
-                    </SelectItem>
-                    <SelectItem value="preset:timeout" className="text-xs">
-                      5. Model Timeout Fallback
-                    </SelectItem>
-                  </SelectGroup>
-                  {cases.length > 0 ? (
-                    <>
-                      <SelectSeparator />
-                      <SelectGroup>
-                        <SelectLabel>Sample Enquiries ({cases.length})</SelectLabel>
-                        {cases.map((c) => (
-                          <SelectItem key={c.id} value={`case:${c.id}`} className="text-xs">
-                            {c.id}: {c.title}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </>
-                  ) : null}
-                </SelectContent>
-              </Select>
-            ) : null}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              onClick={() => setCookieDrawerOpen((prev) => !prev)}
-              aria-label="Cookie and cache preferences"
-              title="Cookie & cache preferences"
+          {session ? (
+            <nav
+              aria-label="Primary workspace navigation"
+              className="hidden min-w-0 flex-1 items-center overflow-x-auto rounded-xl border bg-muted/40 p-1 lg:flex"
             >
-              <Cookie className="h-4 w-4" />
-            </Button>
+              {navItems.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => selectView(tab.id)}
+                  aria-current={resolvedActiveView === tab.id ? "page" : undefined}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+                    resolvedActiveView === tab.id
+                      ? "bg-background text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          ) : null}
+
+          <div className="flex shrink-0 items-center gap-2">
+            {session ? (
+              <>
+                <div className="hidden items-center gap-2 sm:flex">
+                  <span className="text-xs text-muted-foreground">
+                    {session.user.full_name}
+                  </span>
+                  <Badge variant="outline" className="text-[11px]">
+                    {session.membership.role}
+                  </Badge>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => void handleSignOut()}
+                    aria-label="Sign out"
+                    title="Sign out"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                {resolvedActiveView === "prototype" ? (
+                  <div className="hidden lg:block">
+                    <Select value={selectedScenario} onValueChange={applyScenario}>
+                      <SelectTrigger size="sm" aria-label="Load sample scenario" className="w-64 text-xs xl:w-72">
+                        <SelectValue placeholder="Load sample enquiry" />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectGroup>
+                          <SelectLabel>Acceptance Scenarios</SelectLabel>
+                          <SelectItem value="preset:complete" className="text-xs">
+                            1. Complete Quote (USD 2,100)
+                          </SelectItem>
+                          <SelectItem value="preset:missing" className="text-xs">
+                            2. Missing Size Split
+                          </SelectItem>
+                          <SelectItem value="preset:conflict" className="text-xs">
+                            3. Total Conflict (330 L vs 500)
+                          </SelectItem>
+                          <SelectItem value="preset:stock" className="text-xs">
+                            4. Stock Shortfall (280 L available)
+                          </SelectItem>
+                          <SelectItem value="preset:timeout" className="text-xs">
+                            5. Model Timeout Fallback
+                          </SelectItem>
+                        </SelectGroup>
+                        {cases.length > 0 ? (
+                          <>
+                            <SelectSeparator />
+                            <SelectGroup>
+                              <SelectLabel>Sample Enquiries ({cases.length})</SelectLabel>
+                              {cases.map((c) => (
+                                <SelectItem key={c.id} value={`case:${c.id}`} className="text-xs">
+                                  {c.id}: {c.title}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </>
+                        ) : null}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
 
             <Button
               type="button"
@@ -587,157 +676,315 @@ export function App() {
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
+
+            {session ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-workspace-menu"
+                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                className="gap-1.5 lg:hidden"
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-4 w-4" />
+                ) : (
+                  <Menu className="h-4 w-4" />
+                )}
+                <span className="max-w-28 truncate text-xs font-medium">
+                  {activeNavLabel}
+                </span>
+              </Button>
+            ) : null}
           </div>
         </div>
+
+        {session && resolvedActiveView === "prototype" ? (
+          <div className="border-t px-4 py-2 lg:hidden">
+            <Select value={selectedScenario} onValueChange={applyScenario}>
+              <SelectTrigger size="sm" aria-label="Load sample scenario" className="w-full text-xs">
+                <SelectValue placeholder="Load sample enquiry" />
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectGroup>
+                  <SelectLabel>Acceptance Scenarios</SelectLabel>
+                  <SelectItem value="preset:complete" className="text-xs">
+                    1. Complete Quote (USD 2,100)
+                  </SelectItem>
+                  <SelectItem value="preset:missing" className="text-xs">
+                    2. Missing Size Split
+                  </SelectItem>
+                  <SelectItem value="preset:conflict" className="text-xs">
+                    3. Total Conflict (330 L vs 500)
+                  </SelectItem>
+                  <SelectItem value="preset:stock" className="text-xs">
+                    4. Stock Shortfall (280 L available)
+                  </SelectItem>
+                  <SelectItem value="preset:timeout" className="text-xs">
+                    5. Model Timeout Fallback
+                  </SelectItem>
+                </SelectGroup>
+                {cases.length > 0 ? (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Sample Enquiries ({cases.length})</SelectLabel>
+                      {cases.map((c) => (
+                        <SelectItem key={c.id} value={`case:${c.id}`} className="text-xs">
+                          {c.id}: {c.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </>
+                ) : null}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+
+        {session && mobileMenuOpen ? (
+          <>
+            <div
+              className="fixed inset-0 top-14 z-20 bg-background/60 backdrop-blur-xs lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              id="mobile-workspace-menu"
+              className="relative z-30 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t bg-background px-4 py-3 shadow-lg lg:hidden"
+            >
+              <nav aria-label="Mobile workspace navigation" className="grid grid-cols-1 gap-1">
+                {navItems.map((tab) => {
+                  const isActive = resolvedActiveView === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => selectView(tab.id)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                        isActive
+                          ? "bg-muted font-semibold text-foreground"
+                          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {isActive ? <Check className="h-4 w-4 text-foreground" /> : null}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-foreground">
+                    {session.user.full_name}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {session.user.email} · {session.membership.role}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleSignOut()}
+                  className="gap-1.5 text-xs"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign out</span>
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : null}
       </header>
 
-      {activeView !== "prototype" ? (
-        isAuthChecking && !session ? (
-          <WorkspaceBootSkeleton view={activeView} />
-        ) : !session ? (
-          <div className="flex flex-1 items-center justify-center p-6">
-            <form
-              onSubmit={(e) => void handleSignIn(e)}
-              className="w-full max-w-md space-y-5 rounded-xl border bg-card p-7"
-            >
+      {isAuthChecking && !session ? (
+        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:p-6">
+          <div className="w-full max-w-md space-y-5 rounded-xl border bg-card p-5 sm:p-7" aria-busy="true">
+            <div className="flex flex-col items-center space-y-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3.5 w-64 max-w-full" />
+            </div>
+            <div className="space-y-3">
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-foreground" />
-                  <h2 className="text-base font-semibold text-foreground">
-                    Workspace Sign-In
-                  </h2>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Sign in with your verified workspace account to access enquiries,
-                  tenant rates, approvals, and audit trails.
-                </p>
+                <Skeleton className="mx-auto h-3 w-20" />
+                <Skeleton className="h-9 w-full rounded-md" />
               </div>
-
-              {authError ? (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription className="text-xs">{authError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-xs text-muted-foreground">
-                    Staff Email
-                  </Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    autoComplete="username"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-password" className="text-xs text-muted-foreground">
-                    Password
-                  </Label>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    required
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Skeleton className="mx-auto h-3 w-20" />
+                <Skeleton className="h-9 w-full rounded-md" />
               </div>
-
-              <Button type="submit" className="w-full" disabled={isSigningIn}>
-                {isSigningIn ? "Signing in..." : "Sign In to Workspace"}
-              </Button>
-
-              <p className="font-mono-tabular text-[11px] leading-relaxed text-muted-foreground">
-                Workspace roles (synthetic catalog data): rep@enquiryos.local ·
-                lead@enquiryos.local · admin@enquiryos.local
-              </p>
-            </form>
+            </div>
+            <Skeleton className="h-9 w-full rounded-md" />
           </div>
-        ) : activeView === "overview" ? (
+        </div>
+      ) : !session ? (
+        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:p-6">
+          <form
+            onSubmit={(e) => void handleSignIn(e)}
+            className="w-full max-w-md space-y-5 rounded-xl border bg-card p-5 shadow-xs sm:p-7"
+          >
+            <div className="space-y-1.5 text-center">
+              <div className="flex items-center justify-center gap-2">
+                <Lock className="h-4 w-4 text-foreground" />
+                <h2 className="text-base font-semibold text-foreground">
+                  Workspace Sign-In
+                </h2>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Sign in with your verified workspace account to access enquiries,
+                tenant rates, approvals, and audit trails.
+              </p>
+            </div>
+
+            {authError ? (
+              <Alert variant="destructive" className="text-center">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-center text-xs">
+                  {authError}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="login-email"
+                  className="block text-center text-xs text-muted-foreground"
+                >
+                  Staff Email
+                </Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="text-center"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="login-password"
+                  className="block text-center text-xs text-muted-foreground"
+                >
+                  Password
+                </Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="text-center"
+                  required
+                />
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full" disabled={isSigningIn}>
+              {isSigningIn ? "Signing in..." : "Sign In to Workspace"}
+            </Button>
+
+            <div className="space-y-1.5 text-center font-mono-tabular text-[11px] leading-relaxed text-muted-foreground">
+              <p>Workspace roles (synthetic catalog data):</p>
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                {DEMO_ACCOUNTS.map((acct, idx) => (
+                  <span key={acct.email} className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail(acct.email);
+                        setLoginPassword(DEFAULT_LOGIN_PASSWORD);
+                        setAuthError(null);
+                      }}
+                      className={`underline-offset-2 transition hover:text-foreground hover:underline ${
+                        loginEmail === acct.email
+                          ? "font-semibold text-foreground underline"
+                          : ""
+                      }`}
+                    >
+                      {acct.email}
+                    </button>
+                    {idx < DEMO_ACCOUNTS.length - 1 ? <span aria-hidden="true">·</span> : null}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </form>
+        </div>
+      ) : resolvedActiveView !== "prototype" ? (
+        resolvedActiveView === "overview" ? (
           <OverviewWorkspace
             databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             session={session}
             onAuthInvalid={handleAuthInvalid}
             onOpenTicket={openTicketInInbox}
           />
-        ) : activeView === "pipeline" ? (
-          <PipelineWorkspace
-            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
-            session={session}
-            onAuthInvalid={handleAuthInvalid}
-            onOpenTicket={openTicketInInbox}
-          />
-        ) : activeView === "products" ? (
-          <ProductsQuotesWorkspace
-            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
-            session={session}
-            onAuthInvalid={handleAuthInvalid}
-          />
-        ) : activeView === "knowledge" ? (
-          <KnowledgeWorkspace
-            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
-            provider={provider}
-            session={session}
-            onAuthInvalid={handleAuthInvalid}
-          />
-        ) : activeView === "quality" ? (
-          <QualityWorkspace
-            session={session}
-            onAuthInvalid={() => {
-              clearTenantCache();
-              setSession(null);
-              selectView("overview");
-            }}
-          />
-        ) : activeView === "intent" ? (
-          <IntentRoutingWorkspace
-            session={session}
-            onAuthInvalid={() => {
-              clearTenantCache();
-              setSession(null);
-              selectView("overview");
-            }}
-          />
-        ) : activeView === "scale" ? (
-          <ScaleWorkspace
-            session={session}
-            onAuthInvalid={() => {
-              clearTenantCache();
-              setSession(null);
-              selectView("overview");
-            }}
-          />
-        ) : activeView === "pilot" && canOpenPilot ? (
-          <PilotWorkspace
-            session={session}
-            onAuthInvalid={() => {
-              clearTenantCache();
-              setSession(null);
-              selectView("overview");
-            }}
-          />
-        ) : activeView === "governance" && canOpenGovernance ? (
-          <GovernanceWorkspace
-            session={session}
-            onAuthInvalid={() => {
-              clearTenantCache();
-              setSession(null);
-              selectView("overview");
-            }}
-          />
-        ) : (
+        ) : resolvedActiveView === "tickets" ? (
           <TicketsWorkspace
             databaseReady={Boolean(health?.database_ready) || Boolean(session)}
             provider={provider}
             session={session}
             onAuthInvalid={handleAuthInvalid}
             initialTicketId={focusedTicketId}
+          />
+        ) : resolvedActiveView === "pipeline" ? (
+          <PipelineWorkspace
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+            onOpenTicket={openTicketInInbox}
+          />
+        ) : resolvedActiveView === "products" ? (
+          <ProductsQuotesWorkspace
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "knowledge" ? (
+          <KnowledgeWorkspace
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
+            provider={provider}
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "quality" ? (
+          <QualityWorkspace
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "intent" ? (
+          <IntentRoutingWorkspace
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "scale" ? (
+          <ScaleWorkspace
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "pilot" && canOpenPilot ? (
+          <PilotWorkspace
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : resolvedActiveView === "governance" && canOpenGovernance ? (
+          <GovernanceWorkspace
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+          />
+        ) : (
+          <OverviewWorkspace
+            databaseReady={Boolean(health?.database_ready) || Boolean(session)}
+            session={session}
+            onAuthInvalid={handleAuthInvalid}
+            onOpenTicket={openTicketInInbox}
           />
         )
       ) : (
@@ -1011,8 +1258,8 @@ export function App() {
       )}
 
       <CookieConsentBanner
-        forceOpen={cookieDrawerOpen}
-        onClose={() => setCookieDrawerOpen(false)}
+        forceOpen={false}
+        onClose={() => {}}
         onConsentSaved={handleConsentSaved}
       />
     </div>

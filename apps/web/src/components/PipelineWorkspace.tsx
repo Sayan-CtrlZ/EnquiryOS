@@ -256,10 +256,10 @@ export function PipelineWorkspace({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search buyer, SKU, destination, or next action..."
-          className="max-w-sm text-xs"
+          className="w-full text-xs sm:max-w-sm"
         />
         <Select value={stageFilter} onValueChange={setStageFilter}>
-          <SelectTrigger className="w-44 text-xs">
+          <SelectTrigger className="w-full text-xs sm:w-44">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

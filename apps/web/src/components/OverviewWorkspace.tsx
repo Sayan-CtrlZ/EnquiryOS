@@ -281,7 +281,7 @@ export function OverviewWorkspace({
             bucket === "all" ? "border-foreground bg-muted/50" : "hover:bg-muted/30"
           }`}
         >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="font-medium">All Open/Total</span>
             <Inbox className="h-3.5 w-3.5" />
           </div>
@@ -307,7 +307,7 @@ export function OverviewWorkspace({
                 active ? "border-foreground bg-muted/60" : "hover:bg-muted/30"
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="font-medium">{card.label}</span>
                 <Icon className="h-3.5 w-3.5" />
               </div>
@@ -396,7 +396,7 @@ export function OverviewWorkspace({
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="font-mono-tabular text-xs"
+              className="min-w-0 flex-1 font-mono-tabular text-xs"
             />
             <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
               Clear
@@ -427,7 +427,7 @@ export function OverviewWorkspace({
           aria-hidden="true"
         />
 
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           {isLoading && !data ? (
             <>
               <Skeleton className="h-3.5 w-60" />
