@@ -1,5 +1,16 @@
+html.brand-intro-lock,
+html.brand-intro-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  background: #000 !important;
+}
+
 .brand-intro {
   background-image: radial-gradient(ellipse 45% 48% at center, #131315, transparent);
+  touch-action: none;
+  user-select: none;
+  overscroll-behavior: none;
   animation: intro-reveal 420ms 1.95s ease-in-out forwards;
 }
 
