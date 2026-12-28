@@ -212,7 +212,7 @@ export function PipelineWorkspace({
         <div>
           <h1 className="text-base font-semibold text-foreground">Enquiry Pipeline</h1>
           <p className="text-xs text-muted-foreground">
-            Track owner, age, deadline, next action, and lifecycle rules across stages.
+            Track enquiries and update stages.
           </p>
         </div>
 
@@ -255,7 +255,7 @@ export function PipelineWorkspace({
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search buyer, SKU, destination, or next action..."
+          placeholder="Search buyer, product, or destination..."
           className="w-full text-xs sm:max-w-sm"
         />
         <Select value={stageFilter} onValueChange={setStageFilter}>

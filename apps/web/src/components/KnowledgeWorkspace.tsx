@@ -348,7 +348,7 @@ export function KnowledgeWorkspace({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Chunk Strategy</Label>
+              <Label className="text-xs text-muted-foreground">Section Mode</Label>
               <Select
                 value={chunkStrategy}
                 onValueChange={(v) => setChunkStrategy(v as ChunkStrategy)}
@@ -525,7 +525,7 @@ export function KnowledgeWorkspace({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <BookOpen className="h-4 w-4" />
-              <span>Ask Company Documents (Hybrid pgvector + BM25 + RRF)</span>
+              <span>Search Company Documents</span>
             </h2>
           </div>
 
@@ -567,16 +567,9 @@ export function KnowledgeWorkspace({
                   >
                     {searchResult.status === "answered" ? "Answered" : "Needs Review"}
                   </Badge>
-                  {searchResult.needs_review_reason ? (
-                    <span className="font-mono-tabular text-xs text-muted-foreground">
-                      reason: {searchResult.needs_review_reason}
-                    </span>
-                  ) : null}
                 </div>
                 <span className="font-mono-tabular text-[11px] text-muted-foreground">
-                  {searchResult.embedding_model} ({searchResult.embedding_dim}d) ·{" "}
-                  {searchResult.candidates_considered} passages · {searchResult.elapsed_ms} ms
-                  {searchResult.cache_hit ? " · Cache Hit" : ""}
+                  {searchResult.candidates_considered} passages checked
                 </span>
               </div>
 
@@ -598,16 +591,13 @@ export function KnowledgeWorkspace({
               <div className="space-y-2 rounded-xl border bg-muted/40 p-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">
-                    Source Excerpt: {expandedExcerpt.document_title} v
+                    Source: {expandedExcerpt.document_title} v
                     {expandedExcerpt.version_number} (
                     {expandedExcerpt.row_reference ||
                       (expandedExcerpt.page_number
                         ? `Page ${expandedExcerpt.page_number}`
                         : expandedExcerpt.section_id)}
                     )
-                  </span>
-                  <span className="font-mono-tabular text-[11px] text-muted-foreground">
-                    sha256:{expandedExcerpt.content_hash.slice(0, 12)}
                   </span>
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-foreground">
@@ -637,11 +627,9 @@ export function KnowledgeWorkspace({
                         {cit.document_title} · v{cit.version_number} ·{" "}
                         {cit.row_reference || (cit.page_number ? `p.${cit.page_number}` : cit.section_id)}
                       </span>
-                      <div className="flex items-center gap-1.5 font-mono-tabular text-[11px] text-muted-foreground">
-                        {cit.ocr_uncertain ? <Badge variant="secondary">OCR uncertain</Badge> : null}
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        {cit.ocr_uncertain ? <Badge variant="secondary">Low clarity</Badge> : null}
                         {cit.is_expired ? <Badge variant="secondary">Expired</Badge> : null}
-                        <span>rerank {cit.rerank_score.toFixed(2)}</span>
-                        <span>· rrf {cit.rrf_score.toFixed(4)}</span>
                       </div>
                     </div>
                     <p className="mt-1.5 text-xs text-muted-foreground">

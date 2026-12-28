@@ -14,7 +14,7 @@ const BADGE_MAP: Record<
   }
 > = {
   ready: {
-    label: "Draft Ready (Hold for Approval)",
+    label: "Draft Ready",
     classes:
       "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     icon: CheckCircle2,
@@ -30,12 +30,12 @@ const BADGE_MAP: Record<
     icon: AlertTriangle,
   },
   timeout: {
-    label: "Model Timeout — Manual Entry",
+    label: "Manual Entry Needed",
     classes: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
     icon: Clock,
   },
   error: {
-    label: "Extraction Error — Manual Entry",
+    label: "Manual Review Needed",
     classes: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
     icon: ShieldAlert,
   },

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cookie, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Cookie, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -94,10 +93,8 @@ export function CookieConsentBanner({
       </div>
 
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-        EnquiryOS uses an essential HTTP-only session cookie for sign-in security. Allow
-        optional preference cookies and scoped browser caching to keep tabs instant and
-        remember filters across reloads. Restricted audit logs and sensitive files stay
-        in memory only.
+        We use an essential cookie to keep you signed in, plus optional preferences
+        and local caching for a faster experience.
       </p>
 
       {showCustomize ? (
@@ -109,10 +106,7 @@ export function CookieConsentBanner({
                 Sign-in cookie and in-tab memory state.
               </p>
             </div>
-            <Badge variant="outline" className="gap-1 text-[10px]">
-              <ShieldCheck className="h-3 w-3" />
-              <span>Required</span>
-            </Badge>
+            <span className="text-[11px] font-medium text-muted-foreground">Required</span>
           </div>
 
           <label className="flex cursor-pointer items-start justify-between gap-3 border-t pt-2.5">

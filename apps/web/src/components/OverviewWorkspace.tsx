@@ -52,16 +52,16 @@ const BUCKET_META: Array<{
   hint: string;
   icon: typeof Sparkles;
 }> = [
-  { key: "new", label: "New", hint: "Unreviewed intake", icon: Sparkles },
-  { key: "waiting", label: "Waiting", hint: "Buyer / rep reply", icon: Clock },
-  { key: "overdue", label: "Overdue", hint: "Past deadline or stale", icon: AlertCircle },
+  { key: "new", label: "New", hint: "New enquiries", icon: Sparkles },
+  { key: "waiting", label: "Waiting", hint: "Waiting reply", icon: Clock },
+  { key: "overdue", label: "Overdue", hint: "Needs attention", icon: AlertCircle },
   {
     key: "awaiting_approval",
     label: "Awaiting Approval",
-    hint: "Quote review / send",
+    hint: "Pending approval",
     icon: ShieldCheck,
   },
-  { key: "closed", label: "Closed", hint: "Won / lost / merged", icon: CheckCircle2 },
+  { key: "closed", label: "Closed", hint: "Completed", icon: CheckCircle2 },
 ];
 
 export function OverviewWorkspace({
@@ -253,9 +253,9 @@ export function OverviewWorkspace({
     <div className="flex w-full flex-1 flex-col gap-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold text-foreground">Daily Operations Overview</h1>
+          <h1 className="text-base font-semibold text-foreground">Overview</h1>
           <p className="text-xs text-muted-foreground">
-            {session.organisation.name} · Which buyers are waiting, who owns each enquiry, and what moves next.
+            {session.organisation.name} · Buyer enquiries and follow-ups
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -289,7 +289,7 @@ export function OverviewWorkspace({
             {data ? data.counts.total : isLoading ? <Skeleton className="h-8 w-12" /> : "—"}
           </div>
           <span className="mt-1 text-[11px] text-muted-foreground">
-            {bucket === "all" ? "Showing all matches" : "Click to clear bucket"}
+            {bucket === "all" ? "Showing all" : "Show all"}
           </span>
         </button>
 
@@ -436,11 +436,11 @@ export function OverviewWorkspace({
           ) : (
             <>
               <span>
-                Queue Results ({data?.items.length ?? 0}) · Use ↑ / ↓ and Enter to open a ticket
+                Queue ({data?.items.length ?? 0})
               </span>
               {data ? (
                 <span className="font-mono-tabular">
-                  As of {new Date(data.as_of).toLocaleTimeString()}
+                  Updated {new Date(data.as_of).toLocaleTimeString()}
                 </span>
               ) : null}
             </>
@@ -488,7 +488,7 @@ export function OverviewWorkspace({
                       {item.requested_total_units ? ` · ${item.requested_total_units} pcs` : ""}
                     </span>
                     <Badge variant="outline" className="text-[11px]">
-                      {item.stage} · rev v{item.revision}
+                      {item.stage}
                     </Badge>
                     {item.is_overdue ? (
                       <Badge variant="destructive" className="gap-1 text-[11px]">

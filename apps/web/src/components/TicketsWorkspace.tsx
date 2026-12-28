@@ -917,16 +917,16 @@ export function TicketsWorkspace({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="web_chat" className="text-xs">
-                    web_chat (SSE + token)
+                    Web Chat
                   </SelectItem>
                   <SelectItem value="email" className="text-xs">
-                    email (Gmail adapter)
+                    Email
                   </SelectItem>
                   <SelectItem value="voice" className="text-xs">
-                    voice (Whisper STT)
+                    Voice
                   </SelectItem>
                   <SelectItem value="whatsapp" className="text-xs">
-                    whatsapp (Business webhook)
+                    WhatsApp
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -1192,7 +1192,7 @@ export function TicketsWorkspace({
                       {t.requested_total_units ? ` · ${t.requested_total_units} pcs` : ""}
                     </span>
                     <Badge variant="outline" className="text-[11px]">
-                      {STAGE_LABEL[t.stage] ?? t.stage} · v{t.revision}
+                      {STAGE_LABEL[t.stage] ?? t.stage}
                     </Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -1306,13 +1306,13 @@ export function TicketsWorkspace({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="simulated_email" className="text-xs">
-                            simulated_email
+                            Email (Preview)
                           </SelectItem>
                           <SelectItem value="gmail" className="text-xs">
-                            gmail (outbox/manual)
+                            Gmail
                           </SelectItem>
                           <SelectItem value="whatsapp" className="text-xs">
-                            whatsapp (outbox/manual)
+                            WhatsApp
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -1325,7 +1325,7 @@ export function TicketsWorkspace({
                         <Send className="h-3.5 w-3.5" />
                         <span>
                           {sendChannel === "simulated_email"
-                            ? "Send (Simulator)"
+                            ? "Send Quote"
                             : `Queue (${sendChannel})`}
                         </span>
                       </Button>
@@ -1551,10 +1551,10 @@ export function TicketsWorkspace({
               </div>
             ) : null}
 
-            {/* Immutable Messages */}
+            {/* Messages */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                Immutable Messages ({detail.messages.length})
+                Messages ({detail.messages.length})
               </h3>
               <div className="space-y-2">
                 {detail.messages.map((m) => (
@@ -1669,7 +1669,7 @@ export function TicketsWorkspace({
                   Confirmed Ticket Fields
                 </h3>
                 <Button type="button" size="sm" variant="outline" disabled={isBusy} onClick={() => void handleSaveEdits()}>
-                  Save Changes (rev v{detail.revision})
+                  Save Changes
                 </Button>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -1869,43 +1869,27 @@ export function TicketsWorkspace({
               </div>
             ) : null}
 
-            {/* Context Memory, 4k Budget & Buyer Preferences */}
+            {/* Summary & Buyer Preferences */}
             {memory ? (
               <div className="space-y-3 border-t pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     <Database className="h-3.5 w-3.5" />
-                    <span>Context Memory & 4k Prompt Budget</span>
+                    <span>Summary & Preferences</span>
                   </h3>
-                  <Badge variant="outline" className="font-mono-tabular text-[11px]">
-                    {memory.budget.total_used} / {memory.budget.total_limit} tok ·{" "}
-                    {memory.budget.reduction_pct.toFixed(0)}% vs full ({memory.budget.full_history_tokens})
-                  </Badge>
                 </div>
 
                 {memory.summary ? (
                   <div className="space-y-2 rounded-xl border bg-muted/15 p-3.5 text-xs">
                     <p className="text-foreground">{memory.summary.summary_text}</p>
-                    <p className="font-mono-tabular text-[11px] text-muted-foreground">
-                      Budget slots: instr {memory.budget.instructions_used}/
-                      {memory.budget.instructions_limit} · state {memory.budget.state_used}/
-                      {memory.budget.state_limit} · msgs {memory.budget.messages_used}/
-                      {memory.budget.messages_limit} · evidence {memory.budget.evidence_used}/
-                      {memory.budget.evidence_limit} · Redis tier: {memory.redis_backend}
-                    </p>
                     {memory.summary.superseded_facts.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {memory.summary.superseded_facts.map((sf, idx) => (
-                          <Badge key={`${sf.field_name}-${idx}`} variant="secondary" className="font-mono-tabular text-[10px]">
+                          <Badge key={`${sf.field_name}-${idx}`} variant="secondary" className="text-[10px]">
                             {sf.field_name}: {String(sf.old_value)} → {String(sf.new_value)}
                           </Badge>
                         ))}
                       </div>
-                    ) : null}
-                    {memory.filtered_irrelevant_sources.length > 0 ? (
-                      <p className="font-mono-tabular text-[11px] text-muted-foreground">
-                        Noise filtered: {memory.filtered_irrelevant_sources.join(", ")}
-                      </p>
                     ) : null}
                   </div>
                 ) : null}
@@ -1975,29 +1959,28 @@ export function TicketsWorkspace({
               </div>
             ) : null}
 
-            {/* LangGraph Workflow Execution & Tool Calls */}
+            {/* Activity Runs */}
             {detail.workflow_runs && detail.workflow_runs.length > 0 ? (
               <div className="space-y-2 border-t pt-5">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   <Workflow className="h-3.5 w-3.5" />
-                  <span>Workflow Runs & Validated Tools ({detail.workflow_runs.length})</span>
+                  <span>Processing History ({detail.workflow_runs.length})</span>
                 </h3>
                 <div className="space-y-2">
                   {detail.workflow_runs.map((wf) => (
                     <div key={wf.id} className="space-y-1.5 rounded-xl border p-3.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono-tabular font-medium text-foreground">
-                          {wf.intent} · {wf.current_node} · {wf.checkpoints.length} ckpt
+                        <span className="font-medium text-foreground">
+                          {wf.intent}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
                           {wf.pending_approval ? (
                             <Badge variant="secondary" className="text-[10px]">
-                              pending_approval
+                              Needs Approval
                             </Badge>
                           ) : null}
                           <Badge variant="outline" className="text-[11px]">
-                            {wf.status} · {wf.tool_call_count}/{wf.max_tool_calls} tools ·{" "}
-                            {wf.latency_ms} ms
+                            {wf.status}
                           </Badge>
                           {wf.status.startsWith("paused_") ? (
                             <Button
@@ -2015,15 +1998,7 @@ export function TicketsWorkspace({
                       </div>
                       {wf.manual_task_reason ? (
                         <p className="text-amber-600 dark:text-amber-400">
-                          Manual Task: {wf.manual_task_reason}
-                        </p>
-                      ) : null}
-                      {wf.tool_calls.length > 0 ? (
-                        <p className="font-mono-tabular text-[11px] text-muted-foreground">
-                          Tools:{" "}
-                          {wf.tool_calls
-                            .map((tc) => `${tc.tool_name} (${tc.outcome}, ${tc.duration_ms}ms)`)
-                            .join(" → ")}
+                          Action needed: {wf.manual_task_reason}
                         </p>
                       ) : null}
                     </div>

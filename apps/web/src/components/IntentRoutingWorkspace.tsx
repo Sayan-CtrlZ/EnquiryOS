@@ -262,10 +262,10 @@ export function IntentRoutingWorkspace({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              Intent Classifier &amp; Routing
+              Intent Routing
             </h2>
             <p className="text-xs text-muted-foreground">
-              10-class routing benchmarks · Route-only (zero pricing authority)
+              Route enquiries to the right workflow
             </p>
           </div>
           <Button
@@ -336,11 +336,8 @@ export function IntentRoutingWorkspace({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <Route className="h-3.5 w-3.5" />
-              Test Confidence Router
+              Test Routing
             </div>
-            <Badge variant="outline" className="text-[10px]">
-              route_only
-            </Badge>
           </div>
           <Input
             value={probeMessage}

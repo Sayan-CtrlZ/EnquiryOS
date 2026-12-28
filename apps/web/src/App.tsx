@@ -681,21 +681,18 @@ export function App() {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon-sm"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-workspace-menu"
-                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-                className="gap-1.5 lg:hidden"
+                aria-label={mobileMenuOpen ? "Close menu" : `Open menu (${activeNavLabel})`}
+                className="lg:hidden"
               >
                 {mobileMenuOpen ? (
                   <X className="h-4 w-4" />
                 ) : (
                   <Menu className="h-4 w-4" />
                 )}
-                <span className="max-w-28 truncate text-xs font-medium">
-                  {activeNavLabel}
-                </span>
               </Button>
             ) : null}
           </div>
@@ -836,8 +833,7 @@ export function App() {
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Sign in with your verified workspace account to access enquiries,
-                tenant rates, approvals, and audit trails.
+                Sign in to access your workspace.
               </p>
             </div>
 
@@ -891,8 +887,8 @@ export function App() {
               {isSigningIn ? "Signing in..." : "Sign In to Workspace"}
             </Button>
 
-            <div className="space-y-1.5 text-center font-mono-tabular text-[11px] leading-relaxed text-muted-foreground">
-              <p>Workspace roles (synthetic catalog data):</p>
+            <div className="space-y-1.5 text-center text-[11px] leading-relaxed text-muted-foreground">
+              <p>Demo accounts:</p>
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
                 {DEMO_ACCOUNTS.map((acct, idx) => (
                   <span key={acct.email} className="inline-flex items-center gap-2">
@@ -1051,10 +1047,10 @@ export function App() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="groq" disabled={health !== null && !health.groq_configured} className="text-xs">
-                      Groq Live {health?.groq_configured ? "(openai/gpt-oss-20b)" : "(no key)"}
+                      Groq Live {health?.groq_configured ? "" : "(not configured)"}
                     </SelectItem>
                     <SelectItem value="mock" className="text-xs">
-                      Offline Fixture Adapter (deterministic)
+                      Demo Mode
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -1154,10 +1150,6 @@ export function App() {
               <div className="space-y-3 border-b pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
-                  <span className="font-mono-tabular text-xs text-muted-foreground">
-                    {evaluation.elapsed_ms.toFixed(1)} ms · {evaluation.model_usage.provider} ·{" "}
-                    {evaluation.model_usage.total_tokens} tokens
-                  </span>
                 </div>
 
                 {evaluation.decision.issues.length > 0 ? (
@@ -1236,8 +1228,7 @@ export function App() {
                   Ready to review an enquiry
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Enter a buyer message on the left or choose a sample scenario to extract
-                  specifications, validate quantities, and compute a catalog quote.
+                  Paste a buyer message or pick a sample scenario to generate a draft quote.
                 </p>
                 <div className="pt-1">
                   <Button

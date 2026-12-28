@@ -366,7 +366,7 @@ export function ProductsQuotesWorkspace({
               Products, Stock & Price Breaks
             </h1>
             <p className="text-xs text-muted-foreground">
-              Validated CSV import preview, stock snapshot timestamps, and approved rate history.
+              Manage product catalog, stock, and pricing.
             </p>
           </div>
           <Button

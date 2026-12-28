@@ -248,10 +248,10 @@ export function QualityWorkspace({ session, onAuthInvalid }: QualityWorkspacePro
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              Quality &amp; Release Gates
+              Quality &amp; Checks
             </h2>
             <p className="text-xs text-muted-foreground">
-              Controlled ablations, ops telemetry &amp; stale-index checks
+              Response accuracy and release checks
             </p>
           </div>
           <Button

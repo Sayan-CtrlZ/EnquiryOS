@@ -216,10 +216,10 @@ export function ScaleWorkspace({ session, onAuthInvalid }: ScaleWorkspaceProps) 
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              Speed, Load &amp; Recovery
+              Speed &amp; Recovery
             </h2>
             <p className="text-xs text-muted-foreground">
-              Staged 1/10/50 concurrency · Caching A/B · Crash &amp; DLQ drills
+              Load tests and failure recovery checks
             </p>
           </div>
           <Button
@@ -247,11 +247,8 @@ export function ScaleWorkspace({ session, onAuthInvalid }: ScaleWorkspaceProps) 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <Activity className="h-3.5 w-3.5" />
-              Run Benchmark &amp; Drills
+              Run Speed &amp; Recovery Tests
             </div>
-            <Badge variant="outline" className="text-[10px]">
-              1 / 10 / 50 Conc.
-            </Badge>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
