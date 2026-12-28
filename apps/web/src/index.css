@@ -200,4 +200,24 @@
   .skeleton-shimmer::after {
     animation: none;
   }
+  .landing-marquee-track {
+    animation: none;
+  }
+}
+
+@keyframes landing-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.landing-marquee-track {
+  animation: landing-marquee 28s linear infinite;
+}
+
+.landing-marquee-track:hover {
+  animation-play-state: paused;
 }

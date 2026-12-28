@@ -7,7 +7,7 @@ export interface EnquiryOSIconProps extends SVGProps<SVGSVGElement> {
 }
 
 /**
- * Lucide / shadcn/ui compatible monochrome icon mark for EnquiryOS.
+ * Lucide / shadcn/ui compatible monochrome icon mark for QuoteKnit.
  * Two open channel brackets bridged by a unified routing slash.
  */
 export function EnquiryOSIcon({
@@ -78,7 +78,7 @@ export interface EnquiryOSLogoProps {
 }
 
 /**
- * Full EnquiryOS brand lockup for headers, sidebars, and authentication cards.
+ * Full QuoteKnit brand lockup for headers, sidebars, and authentication cards.
  */
 export function EnquiryOSLogo({
   variant = "badge",
@@ -107,7 +107,7 @@ export function EnquiryOSLogo({
               size === "sm" ? "text-sm" : size === "lg" ? "text-lg" : "text-base",
             )}
           >
-            EnquiryOS
+            QuoteKnit
           </span>
           {subtitle && (
             <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
@@ -117,3 +117,7 @@ export function EnquiryOSLogo({
     </div>
   );
 }
+
+export const QuoteKnitIcon = EnquiryOSIcon;
+export const QuoteKnitBadge = EnquiryOSBadge;
+export const QuoteKnitLogo = EnquiryOSLogo;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   Check,
   Copy,
   Lock,
@@ -34,6 +35,8 @@ import { EnquiryOSLogo } from "@/components/brand/enquiryos-logo";
 import { CatalogDrawer } from "./components/CatalogDrawer";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
+import GatewayFlow from "./components/ui/gateway-flow";
+import { LandingPage } from "./components/landing/LandingPage";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { IntentRoutingWorkspace } from "./components/IntentRoutingWorkspace";
 import { PilotWorkspace } from "./components/PilotWorkspace";
@@ -136,6 +139,11 @@ export function App() {
   });
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [showSignInForm, setShowSignInForm] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const p = window.location.pathname.replace(/\/+$/, "").toLowerCase();
+    return p === "/login" || p === "/signin" || getViewFromPathname(p) !== null;
+  });
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
@@ -233,12 +241,45 @@ export function App() {
 
   useEffect(() => {
     function handlePopState() {
-      const fromPath = getViewFromPathname(window.location.pathname);
-      setActiveView(fromPath ?? "overview");
+      const p = window.location.pathname.replace(/\/+$/, "").toLowerCase();
+      if (p === "/login" || p === "/signin") {
+        setShowSignInForm(true);
+      } else {
+        const fromPath = getViewFromPathname(window.location.pathname);
+        if (fromPath) {
+          setActiveView(fromPath);
+          setShowSignInForm(true);
+        } else {
+          setActiveView("overview");
+          setShowSignInForm(false);
+        }
+      }
       setMobileMenuOpen(false);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const openSignIn = useCallback(() => {
+    setShowSignInForm(true);
+    setAuthError(null);
+    if (typeof window !== "undefined") {
+      if (window.location.pathname !== "/login") {
+        window.history.pushState({ signIn: true }, "", "/login");
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
+
+  const openLanding = useCallback(() => {
+    setShowSignInForm(false);
+    setAuthError(null);
+    if (typeof window !== "undefined") {
+      if (window.location.pathname !== "/") {
+        window.history.pushState({}, "", "/");
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
   }, []);
 
   useEffect(() => {
@@ -358,6 +399,7 @@ export function App() {
     clearTenantCache();
     setSession(null);
     setMobileMenuOpen(false);
+    setShowSignInForm(false);
     setLoginEmail(DEFAULT_LOGIN_EMAIL);
     setLoginPassword(DEFAULT_LOGIN_PASSWORD);
     setAuthError(null);
@@ -572,7 +614,11 @@ export function App() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 w-full border-b bg-background/95 backdrop-blur-xs">
+      {!session && !showSignInForm ? (
+        <LandingPage onSignInClick={openSignIn} />
+      ) : (
+        <>
+          <header className="sticky top-0 z-30 w-full border-b bg-background/95 backdrop-blur-xs">
         <div className="flex min-h-14 w-full items-center justify-between gap-2 px-4 py-2 lg:px-8">
           <EnquiryOSLogo size="sm" className="shrink-0" />
 
@@ -820,10 +866,13 @@ export function App() {
           </div>
         </div>
       ) : !session ? (
-        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:p-6">
+        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 py-8 sm:p-6">
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <GatewayFlow mode={isDark ? "dark" : "light"} opacity={0.38} density={0.85} />
+          </div>
           <form
             onSubmit={(e) => void handleSignIn(e)}
-            className="w-full max-w-md space-y-5 rounded-xl border bg-card p-5 shadow-xs sm:p-7"
+            className="relative z-10 w-full max-w-md space-y-5 rounded-2xl border bg-card/85 p-5 shadow-xl backdrop-blur-xl sm:p-7"
           >
             <div className="space-y-1.5 text-center">
               <div className="flex items-center justify-center gap-2">
@@ -911,6 +960,17 @@ export function App() {
                   </span>
                 ))}
               </div>
+            </div>
+
+            <div className="border-t pt-3 text-center">
+              <button
+                type="button"
+                onClick={openLanding}
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to home</span>
+              </button>
             </div>
           </form>
         </div>
@@ -1246,6 +1306,8 @@ export function App() {
           <CatalogDrawer products={products} />
         </section>
       </main>
+      )}
+        </>
       )}
 
       <CookieConsentBanner

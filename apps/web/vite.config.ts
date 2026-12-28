@@ -18,6 +18,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id: string) {
+          if (id.includes("node_modules/three")) return "three-vendor";
+          if (id.includes("node_modules/motion")) return "motion-vendor";
           if (id.includes("node_modules/lucide-react")) return "ui-icons";
           if (
             id.includes("node_modules/radix-ui") ||
