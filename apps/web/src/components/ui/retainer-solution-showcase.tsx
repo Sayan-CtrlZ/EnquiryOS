@@ -106,9 +106,9 @@ function ChannelBadge({
   label: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-2.5 select-none">
+    <span className="inline-flex items-center gap-2.5 select-none max-sm:flex-col max-sm:gap-1">
       <Icon className="size-4.5 shrink-0" />
-      <span className="text-[14.5px] font-medium tracking-[-0.02em] leading-none">
+      <span className="text-[14.5px] font-medium tracking-[-0.02em] leading-none max-sm:text-[11px]">
         {label}
       </span>
     </span>
@@ -234,7 +234,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
   {
     eyebrow = "FEATURES & AGENTS",
     heading = "Connect every buyer channel,\nquote with verified rules",
-    subtitle = "QuoteKnit brings messages, voice notes, catalogs, and policies into one hub — powered by extraction, hybrid RAG, and human-approved pricing.",
+    subtitle = "QuoteKnit brings messages, voice notes, catalogs, and policies into one hub. Your team approves the pricing.",
     hubLabel = "QuoteKnit",
     animateBeams = true,
     theme = "dark",
@@ -297,8 +297,8 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
   const lineStrokeClass = themeClass(
     "stroke-[#DCDCE3]",
-    "stroke-zinc-800",
-    "dark:stroke-zinc-800",
+    "stroke-zinc-700",
+    "dark:stroke-zinc-700",
   );
   const activeLineStrokeClass = themeClass(
     "stroke-[#18181F]",
@@ -312,7 +312,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
   );
 
   const toolCardBase = cn(
-    "group relative z-10 flex h-[54px] w-full items-center justify-center rounded-[12px] border px-2.5 sm:px-4 transition-colors transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+    "group relative z-10 flex h-[54px] w-full items-center justify-center rounded-[12px] border px-1 sm:px-2.5 transition-colors transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     themeClass(
       "bg-white border-[#EBEBF0] text-[#1E1E24] shadow-[0_4px_14px_-4px_rgba(15,23,42,0.06)] hover:border-[#D4D4DE] focus-visible:ring-zinc-900",
       "bg-[#070709] border-white/[0.1] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_6px_18px_-6px_rgba(0,0,0,0.8)] hover:border-white/[0.22] focus-visible:ring-zinc-200",
@@ -362,29 +362,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
       ref={ref}
       aria-labelledby={`${uid}-heading`}
       className={cn(
-        "relative mx-auto w-full max-w-[1260px] overflow-hidden rounded-[28px] border px-5 py-10 sm:px-8 sm:py-12 lg:px-11 lg:py-14 font-sans antialiased transition-colors duration-200",
-        themeClass(
-          "bg-[#F6F6F8] border-[#EBEBF0] text-[#18181F] shadow-[0_18px_50px_-24px_rgba(15,23,42,0.12)]",
-          "bg-black border-white/[0.08] text-zinc-100 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.95)]",
-          "dark:bg-black dark:border-white/[0.08] dark:text-zinc-100 dark:shadow-[0_28px_80px_-24px_rgba(0,0,0,0.95)]",
-        ),
+        "relative mx-auto w-full max-w-[1168px] font-sans antialiased",
+        themeClass("text-[#18181F]", "text-zinc-100", "dark:text-zinc-100"),
         className,
       )}
       {...rest}
     >
-      {/* Subtle top specular rim */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-px",
-          themeClass(
-            "bg-gradient-to-r from-transparent via-white to-transparent",
-            "bg-gradient-to-r from-transparent via-white/18 to-transparent",
-            "dark:bg-gradient-to-r dark:from-transparent dark:via-white/18 dark:to-transparent",
-          ),
-        )}
-      />
-
       {/* Beat 1: Header Block */}
       <header className="mx-auto flex max-w-[700px] flex-col items-center text-center">
         {eyebrow && (
@@ -451,12 +434,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
         {subtitle && (
           <motion.p
+            aria-live="polite"
             initial={revealInitial(12)}
             whileInView={revealInView}
             viewport={viewOnce}
             transition={{ duration: 0.5, delay: 0.18, ease: SMOOTH_EASE }}
             className={cn(
-              "mt-3.5 max-w-[540px] text-[13.5px] leading-[1.55] sm:text-[15px]",
+              "mt-3.5 min-h-[4.65em] sm:min-h-[3.1em] max-w-[540px] text-[13.5px] leading-[1.55] sm:text-[15px]",
               themeClass("text-[#6E6E7A]", "text-zinc-400", "dark:text-zinc-400"),
             )}
           >
@@ -467,13 +451,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
       {/* Beat 2: 6-Node Integration Hub + Animated Beam Connectors */}
       <div className="relative mt-10 sm:mt-12">
-        {/* Desktop XL SVG Connector Lines (6 nodes -> Hub -> 4 cards) */}
+        {/* Desktop and tablet connector lines (6 nodes -> Hub -> 4 cards) */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1168 296"
           fill="none"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-x-0 top-0 hidden h-[296px] w-full xl:block"
+          className="pointer-events-none absolute inset-x-0 top-0 hidden h-[296px] w-full md:block"
         >
           {/* Left Top (Gmail) -> Left Junction */}
           <motion.path
@@ -522,7 +506,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
           />
           {/* Left Junction -> Center Hub */}
           <motion.path
-            d="M 274 106 L 472 106"
+            d="M 274 106 L 504 106"
             initial={pathRevealInitial}
             whileInView={pathRevealInView}
             viewport={viewOnce}
@@ -581,7 +565,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
           />
           {/* Right Junction -> Center Hub */}
           <motion.path
-            d="M 894 106 L 696 106"
+            d="M 894 106 L 664 106"
             initial={pathRevealInitial}
             whileInView={pathRevealInView}
             viewport={viewOnce}
@@ -670,7 +654,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
           {shouldAnimate && (
             <>
               <motion.path
-                d="M 192 27 L 260 27 Q 274 27 274 41 L 274 106 L 472 106"
+                d="M 192 27 L 260 27 Q 274 27 274 41 L 274 106 L 504 106"
                 stroke="#EA4335"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -688,7 +672,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 }}
               />
               <motion.path
-                d="M 192 106 L 472 106"
+                d="M 192 106 L 504 106"
                 stroke="#25D366"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -706,7 +690,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 }}
               />
               <motion.path
-                d="M 192 185 L 260 185 Q 274 185 274 171 L 274 106 L 472 106"
+                d="M 192 185 L 260 185 Q 274 185 274 171 L 274 106 L 504 106"
                 stroke="#38BDF8"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -724,7 +708,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 }}
               />
               <motion.path
-                d="M 976 27 L 908 27 Q 894 27 894 41 L 894 106 L 696 106"
+                d="M 976 27 L 908 27 Q 894 27 894 41 L 894 106 L 664 106"
                 stroke="#8B5CF6"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -742,7 +726,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 }}
               />
               <motion.path
-                d="M 976 106 L 696 106"
+                d="M 976 106 L 664 106"
                 stroke="#0F9D58"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -760,7 +744,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 }}
               />
               <motion.path
-                d="M 976 185 L 908 185 Q 894 185 894 171 L 894 106 L 696 106"
+                d="M 976 185 L 908 185 Q 894 185 894 171 L 894 106 L 664 106"
                 stroke="#EF4444"
                 strokeWidth="1.9"
                 strokeLinecap="round"
@@ -891,9 +875,9 @@ export const RetainerSolutionShowcase = React.forwardRef<
         </svg>
 
         {/* Top Integration Row: 3 Left | Center Hub | 3 Right */}
-        <div className="relative z-10 grid grid-cols-1 items-center gap-4 md:grid-cols-[192px_1fr_192px] md:gap-4 xl:h-[212px] xl:gap-0">
+        <div className="relative z-10 grid grid-cols-1 items-center gap-4 md:grid-cols-[clamp(144px,19%,192px)_1fr_clamp(144px,19%,192px)] md:h-[212px] md:gap-0">
           {/* Left Stack: Buyer Channels */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:flex md:flex-col md:justify-between md:gap-[25px]">
+          <div className="grid grid-cols-3 gap-2.5 md:flex md:flex-col md:justify-between md:gap-[25px]">
             <motion.div
               initial={revealInitial(0, -16)}
               whileInView={revealInView}
@@ -960,7 +944,20 @@ export const RetainerSolutionShowcase = React.forwardRef<
           </div>
 
           {/* Center Hub Pill: QuoteKnit */}
-          <div className="flex items-center justify-center py-3 md:py-0">
+          <div className="relative flex items-center justify-center py-6 md:py-0">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 300 144"
+              preserveAspectRatio="none"
+              className={cn("pointer-events-none absolute -inset-y-4 h-[calc(100%+2rem)] w-[calc(100%+0.625rem)] md:hidden", lineStrokeClass)}
+              fill="none"
+            >
+              <path
+                vectorEffect="non-scaling-stroke"
+                d="M50 0 C50 32 150 8 150 42 M150 0V42 M250 0 C250 32 150 8 150 42
+                   M50 144 C50 112 150 136 150 102 M150 144V102 M250 144 C250 112 150 136 150 102"
+              />
+            </svg>
             <motion.div
               initial={revealInitial(8, 0, 0.9)}
               whileInView={revealInView}
@@ -1000,7 +997,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
           </div>
 
           {/* Right Stack: Inputs & Knowledge Sources */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:flex md:flex-col md:justify-between md:gap-[25px]">
+          <div className="grid grid-cols-3 gap-2.5 md:flex md:flex-col md:justify-between md:gap-[25px]">
             <motion.div
               initial={revealInitial(0, 16)}
               whileInView={revealInView}
@@ -1068,7 +1065,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
         </div>
 
         {/* Beat 3: Bottom 4 Agent & Feature Cards */}
-        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:mt-[84px] xl:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 md:mt-[84px] xl:grid-cols-4">
           {/* ============================================================== */}
           {/* CARD 1: Unified Inbox (Lavender)                               */}
           {/* ============================================================== */}
@@ -1080,7 +1077,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             onMouseEnter={() => setHoveredCard("inbox")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
-              "group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
+              "channel-glass group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
               themeClass(
                 "border-white bg-gradient-to-b from-[#F7F1FC] via-[#F2E9F9] to-[#E9DDF5]",
                 "border-white/[0.1] bg-gradient-to-b from-[#1e1529] via-[#120d19] to-[#07050a] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.9)] hover:border-purple-300/25",
@@ -1126,7 +1123,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             <div className="relative z-10 mt-auto h-[264px] w-full">
               <div
                 className={cn(
-                  "absolute bottom-5 left-4 right-4 z-10 rounded-[16px] border p-[4px]",
+                  "absolute bottom-7 left-4 right-4 z-10 rounded-[16px] border p-[4px]",
                   themeClass(
                     "bg-white/45 border-white/80",
                     "bg-white/[0.04] border-white/[0.08]",
@@ -1249,7 +1246,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             onMouseEnter={() => setHoveredCard("extraction")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
-              "group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
+              "channel-glass group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
               themeClass(
                 "border-white bg-gradient-to-b from-[#EDF6FE] via-[#E5F1FC] to-[#DCEAFB]",
                 "border-white/[0.1] bg-gradient-to-b from-[#112036] via-[#0b1421] to-[#06090f] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.9)] hover:border-sky-300/25",
@@ -1287,13 +1284,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   themeClass("text-[#5F5E6B]", "text-zinc-400", "dark:text-zinc-400"),
                 )}
               >
-                Pulls specs, sizes, and deadlines — checks catalog rates and
+                Extracts specs, sizes, and deadlines, then checks catalog rates and
                 stock.
               </p>
             </div>
 
             <div className="relative z-10 mt-auto h-[264px] w-full">
-              <div className="absolute inset-x-0 bottom-0 z-10 h-[76px] border-t border-white/[0.08] bg-black/55 px-4 pt-2 text-[9.5px] text-zinc-400">
+              <div className="absolute inset-x-0 bottom-0 z-10 min-h-[84px] border-t border-white/[0.08] bg-black/55 px-4 py-2 text-[9.5px] text-zinc-400">
                 <div className="divide-y divide-white/[0.06]">
                   <div className="flex items-center justify-between py-2">
                     <span className="truncate pr-2 font-medium text-zinc-200">
@@ -1371,7 +1368,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
           </motion.article>
 
           {/* ============================================================== */}
-          {/* CARD 3: RAG Policy Agent (Emerald / Teal — NEW 4th card)       */}
+          {/* CARD 3: RAG Policy Agent (Emerald / Teal, NEW 4th card)       */}
           {/* ============================================================== */}
           <motion.article
             initial={revealInitial(24, 0, 0.98)}
@@ -1381,7 +1378,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             onMouseEnter={() => setHoveredCard("rag")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
-              "group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
+              "channel-glass group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
               themeClass(
                 "border-white bg-gradient-to-b from-[#ECFAF4] via-[#E2F5EC] to-[#D4EFE3]",
                 "border-white/[0.1] bg-gradient-to-b from-[#0d241c] via-[#081712] to-[#050b09] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.9)] hover:border-emerald-300/25",
@@ -1429,7 +1426,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
             <div className="relative z-10 mt-auto h-[264px] w-full">
               {/* Background Indexed Sources List */}
-              <div className="absolute inset-x-0 bottom-0 z-10 h-[126px] border-t border-white/[0.08] bg-black/55 px-4 pt-3 text-[9.5px] text-zinc-400">
+              <div className="absolute inset-x-0 bottom-0 z-10 min-h-[142px] border-t border-white/[0.08] bg-black/55 px-4 pt-3 pb-4 text-[9.5px] text-zinc-400">
                 <div className="flex items-center justify-between text-[7.5px] font-medium uppercase tracking-[0.06em] opacity-65">
                   <span>Indexed Sources</span>
                   <span>Mode</span>
@@ -1500,7 +1497,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             onMouseEnter={() => setHoveredCard("approval")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
-              "group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
+              "channel-glass group relative flex h-[404px] flex-col overflow-hidden rounded-[20px] border transition-shadow duration-300",
               themeClass(
                 "border-white bg-gradient-to-b from-[#FDF2EA] via-[#FBECE2] to-[#F8E4D8]",
                 "border-white/[0.1] bg-gradient-to-b from-[#281b15] via-[#17100c] to-[#080605] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.9)] hover:border-orange-300/25",
@@ -1544,7 +1541,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
             <div className="relative z-10 mt-auto h-[264px] w-full">
               <div className="absolute bottom-0 left-4 right-4 top-2 z-10 rounded-t-[16px] border-x border-t border-white/[0.08] bg-white/[0.04] p-[4px] pb-0">
-                <div className="flex h-full w-full flex-col justify-between rounded-t-[12px] border-x border-t border-white/[0.08] bg-[#090808]/95 px-3.5 pt-3 pb-4">
+                <div className="flex h-full w-full flex-col justify-between rounded-t-[12px] border-x border-t border-white/[0.08] bg-[#090808]/95 px-3.5 pt-3 pb-8">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-[10.5px] font-semibold tracking-[-0.015em] text-zinc-100">
                       {buyerName}

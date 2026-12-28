@@ -200,9 +200,6 @@
   .skeleton-shimmer::after {
     animation: none;
   }
-  .landing-marquee-track {
-    animation: none;
-  }
 }
 
 @keyframes landing-marquee {
@@ -210,7 +207,7 @@
     transform: translateX(0%);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translateX(calc(-100% / 3));
   }
 }
 
@@ -220,4 +217,157 @@
 
 .landing-marquee-track:hover {
   animation-play-state: paused;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-marquee-track {
+    animation: none;
+  }
+}
+
+.landing-channel-card {
+  background-color: #111113;
+  background-image:
+    linear-gradient(155deg, #ffffff0a, transparent 54%, #0003),
+    repeating-conic-gradient(from 45deg, #ffffff05 0 25%, #0002 0 50%);
+  background-size: 100% 100%, 6px 6px;
+  box-shadow:
+    inset 0 1px 1px #ffffff21,
+    inset 0 -2px 3px #000b,
+    0 2px 5px #000;
+  text-shadow: 0 -1px 1px #000, 0 1px 0 #ffffff18;
+}
+
+.liquid-glass {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 90% 36% at 16% 0%, #ffffff17, transparent),
+    linear-gradient(125deg, #ffffff0d, #0b0b0b63 46%, #ffffff08);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    inset 0 2px 4px #ffffff1a,
+    inset 0 -3px 6px #ffffff0d,
+    inset 4px 0 12px #ffffff0b,
+    0 16px 38px #0007;
+}
+
+.channel-glass::before,
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(145deg, #fff9, #fff1 29%, #ffffff08 53%, #ffffff50 85%, #fff1);
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+}
+
+.channel-glass::after,
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(ellipse 42% 15% at 39% -5%, #ffffff30, transparent),
+    radial-gradient(ellipse 35% 13% at 61% 105%, #ffffff26, transparent);
+  /* Keep both gradient edges outside the card throughout the hover. */
+  background-size: 160% 100%;
+  background-repeat: no-repeat;
+  background-position: 50% 0;
+  transition: background-position 800ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .channel-glass:hover::after,
+  .liquid-glass:hover::after {
+    background-position: 20% 0, 80% 0;
+  }
+}
+
+.channel-glass::before {
+  opacity: 0.55;
+}
+
+.channel-glass::after {
+  z-index: 1;
+  background-image:
+    radial-gradient(ellipse 52% 20% at 32% -8%, #ffffff2b, transparent),
+    radial-gradient(ellipse 40% 12% at 68% 106%, #ffffff24, transparent);
+  box-shadow: inset 0 1px 5px #ffffff12, inset 0 -2px 8px #ffffff0a;
+}
+
+
+html:has(.landing-page) {
+  scrollbar-color: #55555b #050505;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing-page) {
+    scroll-behavior: smooth;
+    transition: scrollbar-color 250ms ease;
+  }
+}
+
+html:has(.landing-page):focus-within {
+  scrollbar-color: #74747a #050505;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .landing-page article:is(.liquid-glass, .channel-glass),
+  .landing-channel-card,
+  #features button[aria-pressed] {
+    transition: translate 420ms cubic-bezier(.2,.8,.2,1), filter 320ms ease, border-color 250ms ease;
+  }
+
+  .landing-page article:is(.liquid-glass, .channel-glass):hover {
+    translate: 0 -6px;
+    filter: brightness(1.12);
+  }
+
+  .landing-channel-card:hover,
+  #features button[aria-pressed]:hover {
+    translate: 0 -3px;
+    filter: brightness(1.25);
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0.35;
+    translate: 0 24px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes landing-reflection {
+  from { background-position: 75% 0, 25% 0; }
+  to { background-position: 25% 0, 75% 0; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-page :is(#preview-heading, #faq h2, footer h2, #how-it-works article h3) {
+      animation: landing-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+
+    .landing-page article.channel-glass::before {
+      background-size: 150% 100%, 150% 100%;
+      background-repeat: no-repeat;
+      animation: landing-reflection linear both;
+      animation-timeline: view();
+    }
+  }
 }

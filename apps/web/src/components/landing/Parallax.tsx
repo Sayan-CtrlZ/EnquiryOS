@@ -3,32 +3,8 @@ import {
   motion,
   useReducedMotion,
   useScroll,
-  useSpring,
   useTransform,
 } from "motion/react";
-
-/**
- * Razor-thin silver progress hairline pinned along the bottom of the sticky header.
- */
-export function ScrollProgressBar() {
-  const prefersReducedMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 200,
-    damping: 32,
-    restDelta: 0.001,
-  });
-
-  if (prefersReducedMotion) return null;
-
-  return (
-    <motion.div
-      aria-hidden="true"
-      style={{ scaleX }}
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-px origin-left bg-gradient-to-r from-white/10 via-white/75 to-white/25"
-    />
-  );
-}
 
 interface ParallaxOffsetProps {
   children: ReactNode;

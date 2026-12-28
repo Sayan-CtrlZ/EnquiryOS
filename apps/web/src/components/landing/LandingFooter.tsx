@@ -1,0 +1,101 @@
+import { ArrowUp, ArrowUpRight, Github } from "lucide-react";
+import { EnquiryOSIcon } from "@/components/brand/enquiryos-logo";
+import { SilkShaderBackground } from "./SilkShaderBackground";
+import { ParallaxOffset } from "./Parallax";
+
+const repository = "https://github.com/Sayan-CtrlZ/EnquiryOS";
+const sections = [
+  ["Features", "features"],
+  ["Folders", "folders"],
+  ["How it works", "how-it-works"],
+  ["FAQ", "faq"],
+];
+const resources = [
+  ["Documentation", "README.md"],
+  ["Changelog", "CHANGELOG.md"],
+  ["Contributing", "CONTRIBUTING.md"],
+  ["Security", "SECURITY.md"],
+];
+
+interface LandingFooterProps {
+  onSignIn: () => void;
+  onNavigate: (id: string) => void;
+}
+
+export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
+  return (
+    <footer className="relative isolate overflow-hidden bg-black text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 grayscale [mask-image:linear-gradient(transparent,black_25%,black_68%,transparent)]">
+        <ParallaxOffset className="h-full" from={-75} to={65}>
+          <div className="absolute -inset-y-20 inset-x-0 opacity-55">
+            <SilkShaderBackground />
+          </div>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_28%,#ffffff0d,transparent_60%)]" />
+        </ParallaxOffset>
+      </div>
+      <div className="mx-auto max-w-7xl px-5 pt-16 sm:px-8">
+        <div className="flex flex-col items-start justify-between gap-7 py-8 md:flex-row md:items-center md:py-14">
+          <h2 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+            Ready to draft<br />your next quote?
+          </h2>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="inline-flex items-center gap-5 liquid-glass rounded-full grayscale px-6 py-3.5 text-sm font-semibold transition-colors hover:bg-white/15"
+          >
+            Sign in to workspace <ArrowUpRight aria-hidden="true" size={18} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-5 gap-y-10 py-12 md:grid-cols-[2fr_1fr_1fr] md:py-16">
+          <div className="col-span-2 md:col-span-1">
+            <div className="flex items-center gap-3 text-xl font-semibold tracking-tight">
+              <EnquiryOSIcon className="size-8" /> QuoteKnit
+            </div>
+            <p className="mt-4 max-w-72 text-sm leading-6 text-zinc-400">
+              One workspace for buyer enquiries, stock checks and quote approvals.
+            </p>
+            <a
+              href={repository}
+              className="mt-6 inline-flex items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
+            >
+              <Github aria-hidden="true" size={17} /> GitHub
+              <ArrowUpRight aria-hidden="true" size={14} />
+            </a>
+          </div>
+          <nav aria-label="Product" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
+            <h3 className="mb-2 font-medium text-white">Product</h3>
+            {sections.map(([label, id]) => (
+              <button key={id} type="button" onClick={() => onNavigate(id)} className="hover:text-white">
+                {label}
+              </button>
+            ))}
+          </nav>
+          <nav aria-label="Resources" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
+            <h3 className="mb-2 font-medium text-white">Resources</h3>
+            {resources.map(([label, path]) => (
+              <a key={path} href={`${repository}/blob/master/${path}`} className="inline-flex items-center gap-1 hover:text-white">
+                {label} <ArrowUpRight aria-hidden="true" size={13} />
+              </a>
+            ))}
+          </nav>
+        </div>
+
+        <div aria-hidden="true" className="overflow-hidden text-center select-none">
+          <ParallaxOffset from={48} to={-32}>
+            <span className="block bg-gradient-to-b from-zinc-500 via-zinc-800 to-black bg-clip-text pb-4 text-[min(18vw,14rem)] leading-none font-semibold tracking-[-0.075em] text-transparent">
+              QuoteKnit
+            </span>
+          </ParallaxOffset>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-4 py-6 text-xs text-zinc-400">
+          <span>© {new Date().getFullYear()} Sayan Shil</span>
+          <a href={`${repository}/blob/master/LICENSE`} className="hover:text-white">MIT License</a>
+          <button type="button" onClick={() => onNavigate("top")} className="ml-auto inline-flex items-center gap-2 hover:text-white">
+            Back to top <ArrowUp aria-hidden="true" size={15} />
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}
