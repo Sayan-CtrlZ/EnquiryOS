@@ -303,6 +303,16 @@
   opacity: 0.68;
 }
 
+.auth-panel {
+  background: radial-gradient(ellipse 90% 36% at 16% 0%, #ffffff0b, transparent), #010101fa;
+  box-shadow: inset 0 1px 3px #ffffff0c, 0 16px 38px #0007;
+}
+
+.auth-panel::before,
+.auth-panel::after {
+  opacity: 0.5;
+}
+
 .channel-glass::before {
   opacity: 0.55;
 }

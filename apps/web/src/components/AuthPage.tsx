@@ -161,8 +161,8 @@ export function AuthPage(props: AuthPageProps) {
   return (
     <div className="dark relative isolate flex min-h-dvh flex-col bg-black text-white [color-scheme:dark]">
       <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden="true">
-        <GatewayFlow mode="dark" opacity={0.26} density={0.85} />
-        <div className="absolute inset-0 bg-gradient-to-b from-black via-transparent to-black" />
+        <GatewayFlow mode="dark" opacity={0.92} density={0.85} size={1.25} />
+        <div className="absolute inset-0 bg-linear-to-b from-black/50 via-transparent to-black/50" />
       </div>
       <header className="sticky top-0 z-30 bg-black/65 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -183,7 +183,7 @@ export function AuthPage(props: AuthPageProps) {
         </div>
       </header>
       <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-5">
-        <section aria-labelledby="auth-heading" className="liquid-glass glass-panel w-full max-w-[440px] space-y-7 rounded-[28px] p-6 sm:p-9">
+        <section aria-labelledby="auth-heading" className="liquid-glass auth-panel w-full max-w-[440px] space-y-7 rounded-[28px] p-6 sm:p-9">
           <div className="text-center">
             <div className="liquid-glass mx-auto mb-5 grid size-14 place-items-center rounded-2xl">
               <EnquiryOSIcon size={29} strokeWidth={1.6} />
