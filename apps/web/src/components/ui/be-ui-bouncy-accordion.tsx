@@ -36,17 +36,17 @@ export function BouncyAccordion({ items, defaultValue = "" }: BouncyAccordionPro
                 borderBottomLeftRadius: bottom,
                 borderBottomRightRadius: bottom,
               }}
-              transition={spring(0.55, 0.38)}
-              className="overflow-hidden bg-white/[0.045] shadow-[inset_0_1px_0_#ffffff12] backdrop-blur-xl data-[state=open]:bg-white/[0.075] data-[state=open]:shadow-[inset_0_1px_1px_#ffffff38,inset_0_-1px_1px_#ffffff14,0_12px_32px_#0006]"
+              transition={spring(0.5, 0.16)}
+              className="overflow-hidden bg-[#050505]/95 shadow-[inset_0_1px_0_#ffffff12] backdrop-blur-xl motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300 data-[state=closed]:hover:bg-[#0c0c0c] data-[state=open]:bg-[#151515]/95 data-[state=open]:shadow-[inset_0_1px_1px_#ffffff2b,inset_0_-1px_1px_#ffffff0f,0_12px_32px_#0006]"
             >
               <Accordion.Header>
-                <Accordion.Trigger className="flex min-h-15 w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-medium text-white transition-colors outline-none hover:bg-white/5 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white/80">
+                <Accordion.Trigger className="flex min-h-15 w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-medium text-white outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white/80">
                   {question}
                   <motion.span
                     aria-hidden="true"
                     initial={false}
                     animate={{ rotate: open ? 180 : 0 }}
-                    transition={spring(0.42, 0.28)}
+                    transition={spring(0.4, 0.14)}
                     className="grid size-7 shrink-0 place-items-center rounded-full bg-white/5 text-zinc-300"
                   >
                     <ChevronDown size={16} />
@@ -57,13 +57,13 @@ export function BouncyAccordion({ items, defaultValue = "" }: BouncyAccordionPro
                 <motion.div
                   initial={false}
                   animate={{ height: open ? "auto" : 0 }}
-                  transition={open ? spring(0.58, 0.32) : spring(0.46, 0.26)}
+                  transition={spring(0.5, 0.12)}
                   className="overflow-hidden"
                 >
                   <motion.p
                     initial={false}
                     animate={{ opacity: open ? 1 : 0 }}
-                    transition={{ duration: reduce ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: reduce ? 0 : open ? 0.26 : 0.14, ease: "easeOut" }}
                     className="px-5 pb-6 text-sm leading-6 text-zinc-300 sm:pr-16"
                   >
                     {answer}

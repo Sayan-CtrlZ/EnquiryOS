@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
   CheckCircle2,
   Lock,
@@ -27,6 +27,7 @@ import { LandingFooter } from "./LandingFooter";
 
 interface LandingPageProps {
   onSignInClick: () => void;
+  onSignUpClick: () => void;
 }
 
 const channelDetails: Record<ChannelToolId, string> = {
@@ -189,21 +190,35 @@ const TARGET_SPEED_SERIES: Record<string, { data: number[]; labels: string[]; va
   },
 };
 
-function WorkflowCard({ index, children }: { index: 0 | 1 | 2; children: ReactNode }) {
+interface WorkflowCardProps {
+  index: 0 | 1 | 2;
+  revealRow?: boolean;
+  children: ReactNode;
+}
+
+function WorkflowCard({ index, revealRow, children }: WorkflowCardProps) {
   const reduced = useReducedMotion();
+  const desktop = revealRow !== undefined;
+  const settled = { opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 };
+
   return (
     <motion.article
       initial={reduced ? false : {
         opacity: 0,
-        y: 30,
+        y: desktop ? 64 : 30,
         rotateX: 12,
         rotateY: (1 - index) * 7,
         scale: 0.97,
       }}
       style={{ transformPerspective: 950 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 }}
+      animate={reduced || revealRow ? settled : undefined}
+      whileInView={desktop || reduced ? undefined : settled}
       viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.55, delay: index * 0.07, ease: [0.2, 0.8, 0.2, 1] }}
+      transition={{
+        duration: reduced ? 0 : desktop ? 0.68 : 0.55,
+        delay: desktop && !reduced ? index * 0.18 : 0,
+        ease: [0.22, 0.8, 0.22, 1],
+      }}
       className="liquid-glass glass-panel flex h-full flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5"
     >
       {children}
@@ -211,7 +226,7 @@ function WorkflowCard({ index, children }: { index: 0 | 1 | 2; children: ReactNo
   );
 }
 
-export function LandingPage({ onSignInClick }: LandingPageProps) {
+export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) {
   const prefersReducedMotion = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollYProgress: heroScrollProgress } = useScroll({
@@ -233,6 +248,10 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
   const [selectedFolderFile, setSelectedFolderFile] = useState<string | null>(null);
   const [enquiryPeriod, setEnquiryPeriod] = useState<string>("Monthly");
   const [speedPeriod, setSpeedPeriod] = useState<string>("Monthly");
+  // A shared trigger keeps the desktop sequence independent of scroll speed.
+  const workflowRow = useRef<HTMLDivElement>(null);
+  const rowVisible = useInView(workflowRow, { once: true, amount: 0.08 });
+  const [wideWorkflow, setWideWorkflow] = useState(() => window.innerWidth >= 900);
   const folderSlot = useRef<HTMLDivElement>(null);
   const [folderWidth, setFolderWidth] = useState(280);
 
@@ -271,6 +290,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
 
   useEffect(() => {
     function updateWidth() {
+      setWideWorkflow(window.innerWidth >= 900);
       if (window.innerWidth < 420) {
         setPeakWidth(276);
       } else if (window.innerWidth < 768) {
@@ -368,7 +388,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
               size="sm"
               className="px-3! py-2! text-xs! md:px-5! md:py-2.5! md:text-[13px]!"
               label="Get Started"
-              onClick={onSignInClick}
+              onClick={onSignUpClick}
               fillColor="#000000"
               accentColor="#d4d4d8"
               accentSoftColor="#ffffff"
@@ -734,9 +754,9 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
           </p>
         </motion.div>
 
-        <div className="mx-auto mt-10 grid max-w-md gap-5 min-[900px]:max-w-none min-[900px]:grid-cols-3">
+        <div ref={workflowRow} className="mx-auto mt-10 grid max-w-md gap-5 min-[900px]:max-w-none min-[900px]:grid-cols-3">
           <ParallaxOffset from={24} to={-12} className="h-full">
-            <WorkflowCard index={0}>
+            <WorkflowCard index={0} revealRow={wideWorkflow ? rowVisible : undefined}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Receive
@@ -775,7 +795,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
           </ParallaxOffset>
 
           <ParallaxOffset from={42} to={-21} className="h-full">
-            <WorkflowCard index={1}>
+            <WorkflowCard index={1} revealRow={wideWorkflow ? rowVisible : undefined}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Draft
@@ -799,7 +819,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
           </ParallaxOffset>
 
           <ParallaxOffset from={30} to={-15} className="h-full">
-            <WorkflowCard index={2}>
+            <WorkflowCard index={2} revealRow={wideWorkflow ? rowVisible : undefined}>
               <div className="p-7">
                 <h3 className="text-2xl font-semibold tracking-tight text-white">
                   Approve
@@ -908,7 +928,7 @@ export function LandingPage({ onSignInClick }: LandingPageProps) {
           <div className="relative isolate lg:col-span-7">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_80%_25%,#ffffff12,transparent_65%)] blur-2xl"
+              className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_80%_25%,#ffffff08,transparent_65%)] blur-2xl"
             />
             <BouncyAccordion items={FAQ_ITEMS} defaultValue="channels" />
           </div>

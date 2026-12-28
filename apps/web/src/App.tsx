@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   Check,
   Copy,
-  Lock,
   LogOut,
   Menu,
   Moon,
@@ -35,7 +33,7 @@ import { EnquiryOSLogo } from "@/components/brand/enquiryos-logo";
 import { CatalogDrawer } from "./components/CatalogDrawer";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
-import GatewayFlow from "./components/ui/gateway-flow";
+import { AuthPage, type AuthMode } from "./components/AuthPage";
 import { LandingPage } from "./components/landing/LandingPage";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { IntentRoutingWorkspace } from "./components/IntentRoutingWorkspace";
@@ -51,7 +49,6 @@ import { QuotePanel } from "./components/QuotePanel";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketsWorkspace } from "./components/TicketsWorkspace";
 import { PrototypeResultSkeleton } from "./components/WorkspaceSkeletons";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   clearTenantCache,
   getCachedEntry,
@@ -90,15 +87,6 @@ const DEFAULT_REFERENCE_TIME = "2026-12-22T10:00:00+04:00";
 const DEFAULT_TIMEZONE = "Asia/Dubai";
 const DEFAULT_MESSAGE =
   "Can you quote 500 black cotton T-shirts, 220 GSM, 200 M, 300 L, plain, delivered to Dubai before 15 January 2027?";
-const DEFAULT_LOGIN_EMAIL = "lead@enquiryos.local";
-const DEFAULT_LOGIN_PASSWORD = "enquiryos-dev-pass";
-
-const DEMO_ACCOUNTS = [
-  { email: "rep@enquiryos.local", role: "Sales Rep" },
-  { email: "lead@enquiryos.local", role: "Approver" },
-  { email: "admin@enquiryos.local", role: "Admin" },
-] as const;
-
 const VIEW_PATHS: Record<ActiveWorkspaceView, string> = {
   overview: "/overview",
   tickets: "/inbox",
@@ -126,6 +114,12 @@ function getViewFromPathname(pathname: string): ActiveWorkspaceView | null {
   return null;
 }
 
+function authModeForPath(path: string): AuthMode | null {
+  const p = path.replace(/\/+$/, "").toLowerCase();
+  if (p === "/signup") return "signup";
+  return p === "/login" || p === "/signin" || getViewFromPathname(p) !== null ? "login" : null;
+}
+
 export function App() {
   const [isDark, setIsDark] = useState<boolean>(() =>
     document.documentElement.classList.contains("dark"),
@@ -139,16 +133,12 @@ export function App() {
   });
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [showSignInForm, setShowSignInForm] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const p = window.location.pathname.replace(/\/+$/, "").toLowerCase();
-    return p === "/login" || p === "/signin" || getViewFromPathname(p) !== null;
-  });
+  const [authMode, setAuthMode] = useState<AuthMode | null>(() =>
+    authModeForPath(window.location.pathname),
+  );
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
-  const [loginEmail, setLoginEmail] = useState<string>(DEFAULT_LOGIN_EMAIL);
-  const [loginPassword, setLoginPassword] = useState<string>(DEFAULT_LOGIN_PASSWORD);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
@@ -241,44 +231,26 @@ export function App() {
 
   useEffect(() => {
     function handlePopState() {
-      const p = window.location.pathname.replace(/\/+$/, "").toLowerCase();
-      if (p === "/login" || p === "/signin") {
-        setShowSignInForm(true);
-      } else {
-        const fromPath = getViewFromPathname(window.location.pathname);
-        if (fromPath) {
-          setActiveView(fromPath);
-          setShowSignInForm(true);
-        } else {
-          setActiveView("overview");
-          setShowSignInForm(false);
-        }
-      }
+      const path = window.location.pathname;
+      const mode = authModeForPath(path);
+      setAuthMode(mode);
+      setAuthError(null);
+      const view = getViewFromPathname(path);
+      if (view || !mode) setActiveView(view ?? "overview");
       setMobileMenuOpen(false);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  const openSignIn = useCallback(() => {
-    setShowSignInForm(true);
+  const navigatePublic = useCallback((mode: AuthMode | null, section?: string) => {
+    setAuthMode(mode);
     setAuthError(null);
-    if (typeof window !== "undefined") {
-      if (window.location.pathname !== "/login") {
-        window.history.pushState({ signIn: true }, "", "/login");
-      }
-      window.scrollTo({ top: 0, behavior: "auto" });
-    }
-  }, []);
-
-  const openLanding = useCallback(() => {
-    setShowSignInForm(false);
-    setAuthError(null);
-    if (typeof window !== "undefined") {
-      if (window.location.pathname !== "/") {
-        window.history.pushState({}, "", "/");
-      }
-      window.scrollTo({ top: 0, behavior: "auto" });
+    const path = mode ? `/${mode}` : "/";
+    if (window.location.pathname !== path) window.history.pushState({}, "", path);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (section) {
+      requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView());
     }
   }, []);
 
@@ -360,12 +332,11 @@ export function App() {
     };
   }, []);
 
-  async function handleSignIn(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSignIn(email: string, password: string) {
     setIsSigningIn(true);
     setAuthError(null);
     try {
-      const authenticated = await loginStaff(loginEmail, loginPassword);
+      const authenticated = await loginStaff(email, password);
       setSession(authenticated);
       setMobileMenuOpen(false);
       const allowsPilot =
@@ -399,9 +370,7 @@ export function App() {
     clearTenantCache();
     setSession(null);
     setMobileMenuOpen(false);
-    setShowSignInForm(false);
-    setLoginEmail(DEFAULT_LOGIN_EMAIL);
-    setLoginPassword(DEFAULT_LOGIN_PASSWORD);
+    setAuthMode(null);
     setAuthError(null);
     setActiveView("overview");
     if (typeof window !== "undefined" && window.location.pathname !== "/") {
@@ -614,8 +583,21 @@ export function App() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      {!session && !showSignInForm ? (
-        <LandingPage onSignInClick={openSignIn} />
+      {!session && !authMode ? (
+        <LandingPage
+          onSignInClick={() => navigatePublic("login")}
+          onSignUpClick={() => navigatePublic("signup")}
+        />
+      ) : !session ? (
+        <AuthPage
+          mode={authMode ?? "login"}
+          checking={isAuthChecking}
+          pending={isSigningIn}
+          error={authError}
+          onNavigate={navigatePublic}
+          onSignIn={handleSignIn}
+          onClearError={() => setAuthError(null)}
+        />
       ) : (
         <>
           <header className="sticky top-0 z-30 w-full border-b bg-background/95 backdrop-blur-xs">
@@ -845,136 +827,7 @@ export function App() {
         ) : null}
       </header>
 
-      {isAuthChecking && !session ? (
-        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:p-6">
-          <div className="w-full max-w-md space-y-5 rounded-xl border bg-card p-5 sm:p-7" aria-busy="true">
-            <div className="flex flex-col items-center space-y-2">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-3.5 w-64 max-w-full" />
-            </div>
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Skeleton className="mx-auto h-3 w-20" />
-                <Skeleton className="h-9 w-full rounded-md" />
-              </div>
-              <div className="space-y-1.5">
-                <Skeleton className="mx-auto h-3 w-20" />
-                <Skeleton className="h-9 w-full rounded-md" />
-              </div>
-            </div>
-            <Skeleton className="h-9 w-full rounded-md" />
-          </div>
-        </div>
-      ) : !session ? (
-        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 py-8 sm:p-6">
-          <div className="pointer-events-none absolute inset-0 z-0">
-            <GatewayFlow mode={isDark ? "dark" : "light"} opacity={0.38} density={0.85} />
-          </div>
-          <form
-            onSubmit={(e) => void handleSignIn(e)}
-            className="relative z-10 w-full max-w-md space-y-5 rounded-2xl border bg-card/85 p-5 shadow-xl backdrop-blur-xl sm:p-7"
-          >
-            <div className="space-y-1.5 text-center">
-              <div className="flex items-center justify-center gap-2">
-                <Lock className="h-4 w-4 text-foreground" />
-                <h2 className="text-base font-semibold text-foreground">
-                  Workspace Sign-In
-                </h2>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Sign in to access your workspace.
-              </p>
-            </div>
-
-            {authError ? (
-              <Alert variant="destructive" className="text-center">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="text-center text-xs">
-                  {authError}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="login-email"
-                  className="block text-center text-xs text-muted-foreground"
-                >
-                  Staff Email
-                </Label>
-                <Input
-                  id="login-email"
-                  type="email"
-                  autoComplete="username"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="text-center"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="login-password"
-                  className="block text-center text-xs text-muted-foreground"
-                >
-                  Password
-                </Label>
-                <Input
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="text-center"
-                  required
-                />
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isSigningIn}>
-              {isSigningIn ? "Signing in..." : "Sign In to Workspace"}
-            </Button>
-
-            <div className="space-y-1.5 text-center text-[11px] leading-relaxed text-muted-foreground">
-              <p>Demo accounts:</p>
-              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                {DEMO_ACCOUNTS.map((acct, idx) => (
-                  <span key={acct.email} className="inline-flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLoginEmail(acct.email);
-                        setLoginPassword(DEFAULT_LOGIN_PASSWORD);
-                        setAuthError(null);
-                      }}
-                      className={`underline-offset-2 transition hover:text-foreground hover:underline ${
-                        loginEmail === acct.email
-                          ? "font-semibold text-foreground underline"
-                          : ""
-                      }`}
-                    >
-                      {acct.email}
-                    </button>
-                    {idx < DEMO_ACCOUNTS.length - 1 ? <span aria-hidden="true">·</span> : null}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t pt-3 text-center">
-              <button
-                type="button"
-                onClick={openLanding}
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to home</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : resolvedActiveView !== "prototype" ? (
+      {resolvedActiveView !== "prototype" ? (
         resolvedActiveView === "overview" ? (
           <OverviewWorkspace
             databaseReady={Boolean(health?.database_ready) || Boolean(session)}
