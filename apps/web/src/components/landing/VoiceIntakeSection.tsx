@@ -17,11 +17,20 @@ interface VoiceSample {
   language: string;
   route: string;
   duration: string;
+  audioSrc: string;
   transcript: string;
   englishMeaning: string;
   fields: Array<{ label: string; value: string }>;
   bars: number[];
 }
+
+const formatTime = (sec: number) => {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const whole = Math.floor(sec);
+  const mins = Math.floor(whole / 60);
+  const rem = whole % 60;
+  return `${mins}:${rem.toString().padStart(2, "0")}`;
+};
 
 const VOICE_SAMPLES: VoiceSample[] = [
   {
@@ -29,7 +38,8 @@ const VOICE_SAMPLES: VoiceSample[] = [
     label: "Hinglish note",
     language: "Hinglish · Auto-detected",
     route: "Mumbai → Sharjah",
-    duration: "0:09",
+    duration: "0:07",
+    audioSrc: "/audio/hinglish.mp3",
     transcript:
       "Bhaiya, 600 white linen kurtas chahiye, 300 M aur 300 L, plain collar, next Friday tak dispatch ho sakta hai kya?",
     englishMeaning:
@@ -50,7 +60,8 @@ const VOICE_SAMPLES: VoiceSample[] = [
     label: "Hindi note",
     language: "Hindi · Auto-detected",
     route: "Domestic bulk order",
-    duration: "0:07",
+    duration: "0:06",
+    audioSrc: "/audio/hindi.mp3",
     transcript:
       "Humein do hazaar safed cotton cap chahiye, embroidered logo ke saath. Payment terms bata dijiye.",
     englishMeaning:
@@ -71,7 +82,8 @@ const VOICE_SAMPLES: VoiceSample[] = [
     label: "Follow-up update",
     language: "English · Auto-detected",
     route: "London repeat buyer",
-    duration: "0:06",
+    duration: "0:07",
+    audioSrc: "/audio/english.mp3",
     transcript:
       "Quick note: add two hundred extra medium hoodies in stone grey to our open quote, same packing as last month.",
     englishMeaning:
@@ -100,15 +112,25 @@ interface VoiceCardContentProps {
   sample: VoiceSample;
   playing: boolean;
   progress: number;
+  timeText: string;
   onTogglePlay: () => void;
+  onSeek: (ratio: number) => void;
 }
 
 function VoiceCardContent({
   sample,
   playing,
   progress,
+  timeText,
   onTogglePlay,
+  onSeek,
 }: VoiceCardContentProps) {
+  const handleWaveClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    onSeek(clamp((e.clientX - rect.left) / rect.width, 0, 1));
+  };
+
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/[0.14] bg-[linear-gradient(180deg,rgba(14,14,18,0.96)_0%,rgba(6,6,9,0.98)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_32px_90px_-24px_rgba(0,0,0,0.95)]">
       {/* Subtle monochrome top highlight */}
@@ -125,8 +147,8 @@ function VoiceCardContent({
               onClick={onTogglePlay}
               aria-label={
                 playing
-                  ? `Pause ${sample.label} preview`
-                  : `Play ${sample.label} preview`
+                  ? `Pause ${sample.label} audio`
+                  : `Play ${sample.label} audio`
               }
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-[0_8px_24px_-8px_rgba(255,255,255,0.45)] transition hover:bg-zinc-200"
             >
@@ -140,23 +162,36 @@ function VoiceCardContent({
               <div className="text-sm font-medium text-white">
                 {sample.language}
               </div>
-              <div className="text-xs text-zinc-500">
-                Visual preview · {sample.duration}
+              <div className="text-xs text-zinc-500 tabular-nums">
+                {timeText}
               </div>
             </div>
           </div>
           <span className="text-xs text-zinc-500">{sample.route}</span>
         </div>
 
-        {/* Minimal Monochrome Waveform Bars */}
-        <div aria-hidden="true" className="mt-5 flex h-11 items-center gap-1.5">
+        {/* Click-to-seek Monochrome Waveform Bars */}
+        <div
+          role="slider"
+          aria-label={`Seek ${sample.label}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          tabIndex={0}
+          onClick={handleWaveClick}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") onSeek(clamp(progress + 0.1, 0, 1));
+            if (e.key === "ArrowLeft") onSeek(clamp(progress - 0.1, 0, 1));
+          }}
+          className="mt-5 flex h-11 cursor-pointer items-center gap-1.5"
+        >
           {sample.bars.map((height, idx) => {
-            const filled = idx / sample.bars.length <= progress;
+            const filled = progress > 0 && idx / sample.bars.length < progress;
             return (
               <div
                 key={`${sample.id}-${idx}`}
-                className={`flex-1 rounded-full transition-colors duration-200 ${
-                  filled ? "bg-white" : "bg-white/15"
+                className={`flex-1 rounded-full transition-colors duration-100 ${
+                  filled ? "bg-white" : "bg-white/20"
                 }`}
                 style={{ height: `${height}%` }}
               />
@@ -199,7 +234,9 @@ interface ScrollVoiceCardProps {
   reducedMotion: boolean;
   playing: boolean;
   progress: number;
+  timeText: string;
   onTogglePlay: () => void;
+  onSeek: (ratio: number) => void;
 }
 
 /**
@@ -213,7 +250,9 @@ function ScrollVoiceCard({
   reducedMotion,
   playing,
   progress,
+  timeText,
   onTogglePlay,
+  onSeek,
 }: ScrollVoiceCardProps) {
   // d > 0: approaching slowly from bottom right | d = 0: active | d < 0: vanishing upward
   const x = useTransform(activeFloat, (af) => {
@@ -281,7 +320,9 @@ function ScrollVoiceCard({
         sample={sample}
         playing={playing}
         progress={progress}
+        timeText={timeText}
         onTogglePlay={onTogglePlay}
+        onSeek={onSeek}
       />
     </motion.div>
   );
@@ -300,13 +341,17 @@ export function VoiceIntakeSection() {
   const trackRef = useRef<HTMLElement | null>(null);
   const lockedIndexRef = useRef<number | null>(null);
   const lockTimerRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [maxRevealed, setMaxRevealed] = useState(
     prefersReducedMotion ? VOICE_SAMPLES.length - 1 : 0,
   );
+  const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [progress, setProgress] = useState<number>(0.38);
+  const [progress, setProgress] = useState<number>(0);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [clipDuration, setClipDuration] = useState<number>(0);
 
   const { scrollYProgress } = useScroll({
     target: trackRef,
@@ -368,34 +413,98 @@ export function VoiceIntakeSection() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!playingId || prefersReducedMotion) return;
-    const timer = window.setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 1) {
-          setPlayingId(null);
-          return 0.38;
-        }
-        return Math.min(1, prev + 0.04);
-      });
-    }, 160);
-    return () => window.clearInterval(timer);
-  }, [playingId, prefersReducedMotion]);
+  const stopAudio = () => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setActiveClipId(null);
+    setPlayingId(null);
+    setProgress(0);
+    setCurrentTime(0);
+  };
 
-  function togglePlay(id: string) {
-    setPlayingId((prev) => {
-      if (prev === id) return null;
-      setProgress(0.38);
-      return id;
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      audio?.pause();
+    };
+  }, []);
+
+  // Keep real waveform fill synced cleanly at 60fps while audio is playing
+  useEffect(() => {
+    if (!playingId) return;
+    let raf = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio && audio.duration > 0) {
+        setProgress(clamp(audio.currentTime / audio.duration, 0, 1));
+        setCurrentTime(audio.currentTime);
+        setClipDuration(audio.duration);
+      }
+      if (audio && !audio.paused && !audio.ended) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playingId]);
+
+  const togglePlay = (sample: VoiceSample) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (playingId === sample.id) {
+      audio.pause();
+      setPlayingId(null);
+      return;
+    }
+
+    if (activeClipId !== sample.id) {
+      audio.src = sample.audioSrc;
+      audio.currentTime = 0;
+      setActiveClipId(sample.id);
+      setProgress(0);
+      setCurrentTime(0);
+      setClipDuration(0);
+    }
+
+    setPlayingId(sample.id);
+    void audio.play().catch(() => {
+      setPlayingId(null);
     });
-  }
+  };
+
+  const seekSample = (sample: VoiceSample, ratio: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (activeClipId !== sample.id) {
+      audio.src = sample.audioSrc;
+      setActiveClipId(sample.id);
+      setClipDuration(0);
+    }
+
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = ratio * audio.duration;
+      setCurrentTime(audio.currentTime);
+    }
+    setProgress(ratio);
+  };
+
+  const getTimeText = (sample: VoiceSample) => {
+    const isCurrent = activeClipId === sample.id && (playingId === sample.id || progress > 0);
+    if (!isCurrent) return `Voice note · ${sample.duration}`;
+    const total = clipDuration > 0 ? formatTime(clipDuration) : sample.duration;
+    return `${formatTime(currentTime)} / ${total}`;
+  };
 
   function handleSelectIndex(index: number) {
     // Move the selected border immediately without waiting for the card/scroll to finish
     setActiveIndex(index);
     setMaxRevealed((prev) => (index > prev ? index : prev));
-    setPlayingId(null);
-    setProgress(0.38);
+    stopAudio();
 
     if (prefersReducedMotion) return;
 
@@ -423,6 +532,17 @@ export function VoiceIntakeSection() {
       ref={trackRef}
       className="relative scroll-mt-16 bg-black lg:h-[430vh]"
     >
+      {/* Shared hidden HTML5 audio element streaming local MP3 voice notes */}
+      <audio
+        ref={audioRef}
+        preload="none"
+        onLoadedMetadata={(e) => setClipDuration(e.currentTarget.duration)}
+        onEnded={() => {
+          setPlayingId(null);
+          setProgress(0);
+          setCurrentTime(0);
+        }}
+      />
       {/* Desktop: Slow Sticky Scroll Stage */}
       <div className="hidden lg:sticky lg:top-16 lg:flex lg:min-h-[calc(100svh-4rem)] lg:items-center lg:overflow-hidden">
         <div className="mx-auto grid w-full max-w-7xl grid-cols-12 items-center gap-12 px-8 py-12">
@@ -527,8 +647,10 @@ export function VoiceIntakeSection() {
                   activeFloat={activeFloat}
                   reducedMotion={prefersReducedMotion}
                   playing={playingId === item.id}
-                  progress={playingId === item.id ? progress : 0.38}
-                  onTogglePlay={() => togglePlay(item.id)}
+                  progress={activeClipId === item.id ? progress : 0}
+                  timeText={getTimeText(item)}
+                  onTogglePlay={() => togglePlay(item)}
+                  onSeek={(ratio) => seekSample(item, ratio)}
                 />
               ))}
 
@@ -569,8 +691,10 @@ export function VoiceIntakeSection() {
               <VoiceCardContent
                 sample={item}
                 playing={playingId === item.id}
-                progress={playingId === item.id ? progress : 0.38}
-                onTogglePlay={() => togglePlay(item.id)}
+                progress={activeClipId === item.id ? progress : 0}
+                timeText={getTimeText(item)}
+                onTogglePlay={() => togglePlay(item)}
+                onSeek={(ratio) => seekSample(item, ratio)}
               />
             </motion.div>
           ))}
