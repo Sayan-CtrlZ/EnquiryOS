@@ -4,13 +4,13 @@
 
 **Enterprise Multimodal AI Platform for B2B Enquiry Intake, Knowledge-Grounded Responses, Deterministic Quotation, and Human-Approved Operations**
 
-[![Live Deployment](https://img.shields.io/badge/Live_Production-Vercel_%2B_Supabase-000000?style=for-the-badge&logo=vercel)](https://enquiryos-blond.vercel.app)
+[![Live Deployment](https://img.shields.io/badge/Live_Production-Vercel_%2B_Supabase-000000?style=for-the-badge&logo=vercel)](https://quoteknit.sayanbuilds.me)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-18181b?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-1.0.0-18181b?style=for-the-badge&logo=fastapi&logoColor=white)](apps/api/main.py)
 [![React 19](https://img.shields.io/badge/React_19-TypeScript_%2B_Vite-18181b?style=for-the-badge&logo=react&logoColor=white)](apps/web/package.json)
 [![PostgreSQL pgvector](https://img.shields.io/badge/PostgreSQL-pgvector_%2B_RLS-18181b?style=for-the-badge&logo=postgresql&logoColor=white)](db/models.py)
 
-**[Live Application](https://enquiryos-blond.vercel.app)** · **[API Health Check](https://enquiryos-blond.vercel.app/health)** · **[System Architecture](docs/ARCHITECTURE.md)** · **[Tech Stack](docs/TECH_STACK.md)** · **[API Contract](docs/engineering/API.md)** · **[Pilot Runbook](docs/PILOT_RUNBOOK.md)**
+**[Live Application](https://quoteknit.sayanbuilds.me)** · **[API Health Check](https://quoteknit.sayanbuilds.me/health)** · **[System Architecture](docs/ARCHITECTURE.md)** · **[Tech Stack](docs/TECH_STACK.md)** · **[API Contract](docs/engineering/API.md)** · **[Pilot Runbook](docs/PILOT_RUNBOOK.md)**
 
 </div>
 
@@ -106,7 +106,7 @@ flowchart TB
 
 | Deployment Mode | Ideal Use Case | Runtime Layout | Pooling & Storage Strategy |
 |---|---|---|---|
-| **Single-Project Cloud (Live)** | Zero-ops production SaaS preview & cloud operations ([enquiryos-blond.vercel.app](https://enquiryos-blond.vercel.app)) | **Vercel** serves `apps/web/dist` at the edge and runs FastAPI (`api/index.py`) on Python 3.12 Fluid Compute (`bom1` Mumbai, `maxDuration: 60s`), talking same-origin over HTTPS to **Supabase (`ap-south-1`)** | `VERCEL=1` auto-configures `DB_USE_NULLPOOL=true` over Supabase's IPv4 Session Pooler (`:5432`), `SESSION_COOKIE_SECURE=true`, `/tmp` scratch storage, and eager workflow execution |
+| **Single-Project Cloud (Live)** | Zero-ops production SaaS preview & cloud operations ([quoteknit.sayanbuilds.me](https://quoteknit.sayanbuilds.me)) | **Vercel** serves `apps/web/dist` at the edge and runs FastAPI (`api/index.py`) on Python 3.12 Fluid Compute (`bom1` Mumbai, `maxDuration: 60s`), talking same-origin over HTTPS to **Supabase (`ap-south-1`)** | `VERCEL=1` auto-configures `DB_USE_NULLPOOL=true` over Supabase's IPv4 Session Pooler (`:5432`), `SESSION_COOKIE_SECURE=true`, `/tmp` scratch storage, and eager workflow execution |
 | **Dedicated Enterprise Stack** | High-volume asynchronous voice/OCR workloads & private VPC hosting ([infra/docker-compose.yml](infra/docker-compose.yml)) | Separated `web`, stateless `api`, dedicated `worker-default` (`-Q default`), GPU/CPU `worker-media` (`-Q media` running `Docling`, `faster-whisper`, `BGE-M3`), `postgres` (`pgvector`), `redis`, `minio`, and HTTPS `nginx` | Persistent `QueuePool` (`pool_size=10`, `max_overflow=20`), distributed Redis embedding/progress cache, S3-backed media retention, and Prometheus scrape alerts ([infra/prometheus/alerts.yml](infra/prometheus/alerts.yml)) |
 
 ---
