@@ -19,6 +19,7 @@ import { PeakChart } from "@/components/ui/peak-chart";
 import { RetainerSolutionShowcase, type ChannelToolId } from "@/components/ui/retainer-solution-showcase";
 import { ShinyButton } from "@/components/ui/shiny-button";
 import { EnquiryOSIcon } from "@/components/brand/enquiryos-logo";
+import { FAQ_ITEMS } from "@/config/seo";
 import { ParallaxOffset } from "./Parallax";
 import { SilkShaderBackground } from "./SilkShaderBackground";
 import { EnquiryPreview } from "./EnquiryPreview";
@@ -88,39 +89,6 @@ const HOW_IT_WORKS_DEAL_CARDS: DealCard[] = HOW_IT_WORKS_DEAL_ITEMS.map((c) => (
     </div>
   ),
 }));
-
-const FAQ_ITEMS = [
-  {
-    id: "channels",
-    question: "Do buyers have to change how they message us?",
-    answer:
-      "No. Customers keep using Gmail, WhatsApp, web chat, or voice notes. Everything arrives in one unified inbox for your team.",
-  },
-  {
-    id: "pricing",
-    question: "Can QuoteKnit ever invent prices or stock numbers?",
-    answer:
-      "Never. Every unit price and stock count comes directly from your approved product catalog and rate sheets. Missing details are flagged for review.",
-  },
-  {
-    id: "missing",
-    question: "What happens if an enquiry is missing sizes or specs?",
-    answer:
-      "QuoteKnit highlights the missing details and drafts a short clarification question your team can copy or send back to the buyer.",
-  },
-  {
-    id: "approval",
-    question: "Can a quote be sent without human approval?",
-    answer:
-      "No. Every quote requires an approver to sign off on the exact revision before any message leaves your workspace.",
-  },
-  {
-    id: "mobile",
-    question: "Does it work on mobile?",
-    answer:
-      "Yes. Your team can check the inbox, review pipeline stages, and approve quotes cleanly from both desktop and mobile browsers.",
-  },
-] as const;
 
 const ENQUIRY_FOLDER_FILES: FolderFile[] = [
   { name: "WhatsApp · Al-Noor", meta: "500 pcs · 220 GSM", art: "obsidian" },
@@ -294,8 +262,20 @@ export function LandingPage({
     });
   }
 
+  function handleAnchorClick(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
+    event.preventDefault();
+    scrollToSection(id);
+  }
+
   return (
     <div className="landing-page min-h-screen w-full overflow-x-clip bg-black text-white selection:bg-white selection:text-black">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black"
+      >
+        Skip to main content
+      </a>
+
       {/* Minimal Frosted Header */}
       <header className="sticky top-0 z-40 -mb-16 w-full">
         <motion.div
@@ -304,9 +284,9 @@ export function LandingPage({
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-22 bg-black/65 backdrop-blur-lg [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
         />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <button
-            type="button"
-            onClick={() => scrollToSection("top")}
+          <a
+            href="#top"
+            onClick={(e) => handleAnchorClick(e, "top")}
             className="inline-flex items-center gap-2.5 text-left select-none"
           >
             <span className="inline-flex size-9 items-center justify-center rounded-md border border-white/15 bg-white text-black shadow-xs">
@@ -315,54 +295,54 @@ export function LandingPage({
             <span className="text-[15px] font-semibold tracking-tight text-white">
               QuoteKnit
             </span>
-          </button>
+          </a>
 
           <nav
             aria-label="Landing sections"
             className="hidden items-center gap-7 text-[13px] text-zinc-400 md:flex"
           >
-            <button
-              type="button"
-              onClick={() => scrollToSection("features")}
+            <a
+              href="#features"
+              onClick={(e) => handleAnchorClick(e, "features")}
               className="transition hover:text-white"
             >
               Features
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("voice")}
+            </a>
+            <a
+              href="#voice"
+              onClick={(e) => handleAnchorClick(e, "voice")}
               className="transition hover:text-white"
             >
               Voice
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("folders")}
+            </a>
+            <a
+              href="#folders"
+              onClick={(e) => handleAnchorClick(e, "folders")}
               className="transition hover:text-white"
             >
               Folders
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("how-it-works")}
+            </a>
+            <a
+              href="#how-it-works"
+              onClick={(e) => handleAnchorClick(e, "how-it-works")}
               className="transition hover:text-white"
             >
               How It Works
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("security")}
+            </a>
+            <a
+              href="#security"
+              onClick={(e) => handleAnchorClick(e, "security")}
               className="transition hover:text-white"
             >
               Roles
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("faq")}
+            </a>
+            <a
+              href="#faq"
+              onClick={(e) => handleAnchorClick(e, "faq")}
               className="transition hover:text-white"
             >
               FAQ
-            </button>
+            </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -400,49 +380,49 @@ export function LandingPage({
 
         {mobileNavOpen ? (
           <div className="absolute inset-x-0 top-full z-50 bg-black/95 px-4 py-3 shadow-[0_24px_50px_rgba(0,0,0,0.9)] backdrop-blur-xl md:hidden">
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => scrollToSection("features")}
+            <nav aria-label="Mobile landing sections" className="flex flex-col gap-1">
+              <a
+                href="#features"
+                onClick={(e) => handleAnchorClick(e, "features")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 Features
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("voice")}
+              </a>
+              <a
+                href="#voice"
+                onClick={(e) => handleAnchorClick(e, "voice")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 Voice
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("folders")}
+              </a>
+              <a
+                href="#folders"
+                onClick={(e) => handleAnchorClick(e, "folders")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 Folders
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("how-it-works")}
+              </a>
+              <a
+                href="#how-it-works"
+                onClick={(e) => handleAnchorClick(e, "how-it-works")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 How It Works
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("security")}
+              </a>
+              <a
+                href="#security"
+                onClick={(e) => handleAnchorClick(e, "security")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 Roles
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("faq")}
+              </a>
+              <a
+                href="#faq"
+                onClick={(e) => handleAnchorClick(e, "faq")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 FAQ
-              </button>
+              </a>
               <button
                 type="button"
                 onClick={onSignInClick}
@@ -450,15 +430,17 @@ export function LandingPage({
               >
                 {comingSoon ? "Sign In" : "Sign In to Workspace"}
               </button>
-            </div>
+            </nav>
           </div>
         ) : null}
       </header>
 
+      <main id="main-content">
       {/* Hero Section (Silk WebGL1 flow shader + vertical beam + lowered tool dock) */}
       <section
         ref={heroRef}
         id="top"
+        aria-label="QuoteKnit overview"
         className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-black px-4 pt-24 pb-12 sm:px-6 sm:pb-16"
       >
         <motion.div
@@ -538,13 +520,13 @@ export function LandingPage({
               accentSoftColor="#ffffff"
               cornerRadius={999}
             />
-            <button
-              type="button"
-              onClick={() => scrollToSection("features")}
+            <a
+              href="#features"
+              onClick={(e) => handleAnchorClick(e, "features")}
               className="rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-medium text-zinc-200 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.08]"
             >
               Explore Features
-            </button>
+            </a>
           </motion.div>
 
           {/* Clean Onion AI-inspired focal emblem in vertical light shaft */}
@@ -570,7 +552,11 @@ export function LandingPage({
         </motion.div>
       </section>
 
-      <div className="mx-auto max-w-6xl overflow-hidden py-6 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+      <div
+        role="region"
+        aria-label="Supported buyer channels"
+        className="mx-auto max-w-6xl overflow-hidden py-6 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+      >
         <div className="landing-marquee-track flex w-max">
           {[0, 1, 2].map((copy) => (
             <div key={copy} aria-hidden={copy !== 0} className="flex gap-4 pr-4">
@@ -829,11 +815,15 @@ export function LandingPage({
       {/* Section 6: FAQ */}
       <section
         id="faq"
+        aria-labelledby="faq-heading"
         className="mx-auto max-w-7xl scroll-mt-16 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
       >
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="space-y-3 lg:sticky lg:top-24 lg:col-span-5 lg:self-start">
-            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <h2
+              id="faq-heading"
+              className="text-3xl font-semibold tracking-tight text-white sm:text-4xl"
+            >
               Your Questions Answered
             </h2>
             <p className="text-sm leading-relaxed text-zinc-400">
@@ -850,6 +840,7 @@ export function LandingPage({
           </div>
         </div>
       </section>
+      </main>
 
       <LandingFooter
         onSignIn={handleComingSoon}

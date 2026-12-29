@@ -10,6 +10,8 @@ import {
 } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 
+import { REPO_URL } from "@/config/seo";
+
 interface DeploymentModesSectionProps {
   onSignInClick: () => void;
   comingSoon?: boolean;
@@ -18,7 +20,6 @@ interface DeploymentModesSectionProps {
 
 type BillingCycle = "monthly" | "annual";
 
-const REPO_URL = "https://github.com/Sayan-CtrlZ/EnquiryOS";
 const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smoothstep = (t: number) => {

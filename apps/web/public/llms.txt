@@ -1,0 +1,23 @@
+# QuoteKnit
+
+> QuoteKnit (formerly EnquiryOS) is a B2B enquiry and quote operations platform that turns incoming buyer messages from Gmail, WhatsApp, web chat, and voice notes into structured, catalog-verified, human-approved quotations.
+
+QuoteKnit is currently in pre-launch mode on the hosted landing page (`https://quoteknit.sayanbuilds.me/`). The full open-source platform is available to self-host under the MIT License on GitHub.
+
+## Key Capabilities
+
+- Unified B2B enquiry inbox across Gmail, WhatsApp, web chat, and voice notes (English, Hindi, and Hinglish transcription).
+- Structured specification extraction for products, colours, fabric weights (GSM), size splits, quantities, and delivery deadlines.
+- Deterministic pricing and stock validation executed in Python using exact `Decimal` arithmetic against approved catalogs and rate sheets — never invented by an LLM.
+- Policy PDF retrieval with source document and page citations before answering shipping or payment terms questions.
+- Role-based human approvals (Sales Rep, Approver, Admin) where edits automatically invalidate prior approvals before outbound delivery.
+- Multi-tenant isolation, duplicate-message deduplication, idempotent outbound delivery, and append-only audit trails.
+
+## Links
+
+- [Landing Page](https://quoteknit.sayanbuilds.me/): Product overview, workflow preview, voice intake samples, role guardrails, deployment options, and FAQ.
+- [Full AI Context](https://quoteknit.sayanbuilds.me/llms-full.txt): Detailed factual reference matching all landing page sections and FAQs.
+- [GitHub Repository (QuoteKnit)](https://github.com/Sayan-CtrlZ/QuoteKnit): Open-source MIT-licensed codebase and Docker Compose setup.
+- [Documentation](https://github.com/Sayan-CtrlZ/QuoteKnit/blob/master/README.md): Architecture, tech stack, and module overview.
+- [Security Policy](https://github.com/Sayan-CtrlZ/QuoteKnit/blob/master/SECURITY.md): Security boundaries and vulnerability reporting guidance.
+- [Changelog](https://github.com/Sayan-CtrlZ/QuoteKnit/blob/master/CHANGELOG.md): Release history and updates.

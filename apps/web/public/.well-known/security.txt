@@ -1,0 +1,5 @@
+Contact: https://github.com/Sayan-CtrlZ/QuoteKnit/blob/master/SECURITY.md
+Expires: 2027-12-29T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://quoteknit.sayanbuilds.me/.well-known/security.txt
+Policy: https://github.com/Sayan-CtrlZ/QuoteKnit/blob/master/SECURITY.md

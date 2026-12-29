@@ -48,7 +48,7 @@ EnquiryOS deploys cleanly as **one unified Vercel project** backed by **Supabase
 3. **Optional Dedicated Worker Pool (`worker-media` / Always-On Celery):** When enabling local `faster-whisper`, `Docling`, or persistent object storage outside Vercel ephemeral `/tmp`, attach an S3-compatible bucket (Supabase Storage / S3 / R2) and run `infra/Dockerfile.worker` (`-Q default` / `-Q media`) backed by Redis.
 
 ### Step-by-Step Vercel Setup
-1. Import `Sayan-CtrlZ/EnquiryOS` in the **Vercel Dashboard** (Framework Preset: **Other**, Root Directory: `./` — root [vercel.json](../../vercel.json) supplies install/build/output/rewrites).
+1. Import `Sayan-CtrlZ/QuoteKnit` in the **Vercel Dashboard** (Framework Preset: **Other**, Root Directory: `./` — root [vercel.json](../../vercel.json) supplies install/build/output/rewrites).
 2. Add Environment Variables in Vercel **Project Settings → Environment Variables** (never commit `.env`):
    - `APP_ENV=production`
    - `DATABASE_URL=<your Supabase Pooler URI with URL-encoded password>`

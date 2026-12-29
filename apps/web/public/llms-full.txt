@@ -1,0 +1,59 @@
+# QuoteKnit — Complete Product Context
+
+Canonical URL: https://quoteknit.sayanbuilds.me/
+Alternate / Former Name: EnquiryOS
+Source Code: https://github.com/Sayan-CtrlZ/QuoteKnit
+License: MIT License (self-hosted open-source)
+Author: Sayan Shil
+Launch Status: Pre-launch ("Coming Soon" gate active on hosted workspace sign-in).
+
+## Summary
+
+QuoteKnit helps B2B sales and operations teams reply to buyers faster and prepare accurate quotes in minutes instead of days. Buyers keep messaging on Gmail, WhatsApp, web chat, or voice notes. QuoteKnit consolidates each request into one traceable enquiry thread, checks product catalogs and policy PDFs, flags missing or conflicting details, calculates deterministic rates using exact Decimal arithmetic, and requires human approval before any quote leaves the workspace.
+
+## Supported Buyer Channels & Inputs
+
+- **Gmail**: Keeps replies linked with the original enquiry and filters out signatures and quoted email history.
+- **WhatsApp**: Brings buyer messages and attachments into the inbox without creating duplicate tickets.
+- **Web Chat**: Captures product questions as they arrive so teams follow the conversation in one place.
+- **Voice Notes**: Converts English, Hindi, and Hinglish voice notes into structured transcripts so teams verify requested quantities, colours, and size splits before quoting.
+- **Catalog CSV**: Supplies approved product variants, stock levels, and tiered unit rates.
+- **Policy PDFs**: Grounds shipping and terms answers with source document names and page citations.
+
+## Four-Step Workflow
+
+1. **Receive**: Every buyer email, WhatsApp chat, and voice note lands in one thread.
+2. **Draft**: Sizes, fabric specs, and delivery dates are pulled into a clean quote draft.
+3. **Approve**: Staff check stock and approved rates, then an authorized approver signs off before anything leaves.
+4. **Follow Up**: Approved quotes send safely and gentle reminders stop when buyers reply.
+
+## Role Guardrails & Safety Rules
+
+- **Capture & edit extracted fields (All roles)**: Review incoming messages and confirm SKU, fabric weight, quantity, and deadline. Records stay scoped to their organisation.
+- **Draft clarifying questions (All roles)**: Missing sizes, GSM, or unclear dates block auto-quoting and prompt a clarification question.
+- **Prepare quotes with decimal math (All roles)**: Approved unit rates, tier breaks, discounts, and warehouse stock come directly from records; prices and stock counts are never parsed from LLM output.
+- **Lock outbound delivery for sign-off (Approver)**: Editing any quantity automatically invalidates prior approval.
+- **Manage catalogs & policy PDFs (Admin)**: Uploaded files remain untrusted data and cannot change roles or permissions.
+- **Trace audits & stop duplicate sends (Approver & Admin)**: Logins, edits, approvals, and outbound retries are audited and deduplicated using idempotency keys.
+
+## Deployment & Pricing
+
+- **Self-Hosted (MIT License — $0 forever)**: Free open-source repository on GitHub. Includes Docker Compose with PostgreSQL, bring-your-own API keys or local models, and private CSV/PDF storage.
+- **Guided Pilot & Team Rollout (Cloud — Demo pricing only)**: Cloud billing is not active yet. Prices shown on the landing page are illustrative demo pricing only.
+
+## Frequently Asked Questions
+
+**Do buyers have to change how they message us?**
+No. Customers keep using Gmail, WhatsApp, web chat, or voice notes. Everything arrives in one unified inbox for your team.
+
+**Can QuoteKnit ever invent prices or stock numbers?**
+Never. Every unit price and stock count comes directly from your approved product catalog and rate sheets. Missing details are flagged for review.
+
+**What happens if an enquiry is missing sizes or specs?**
+QuoteKnit highlights the missing details and drafts a short clarification question your team can copy or send back to the buyer.
+
+**Can a quote be sent without human approval?**
+No. Every quote requires an approver to sign off on the exact revision before any message leaves your workspace.
+
+**Does it work on mobile?**
+Yes. Your team can check the inbox, review pipeline stages, and approve quotes cleanly from both desktop and mobile browsers.

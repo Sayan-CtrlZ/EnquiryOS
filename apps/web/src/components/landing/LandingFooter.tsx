@@ -1,9 +1,9 @@
 import { ArrowUp, ArrowUpRight, Github } from "lucide-react";
 import { EnquiryOSIcon } from "@/components/brand/enquiryos-logo";
+import { REPO_URL } from "@/config/seo";
 import { SilkShaderBackground } from "./SilkShaderBackground";
 import { ParallaxOffset } from "./Parallax";
 
-const repository = "https://github.com/Sayan-CtrlZ/EnquiryOS";
 const sections = [
   ["Features", "features"],
   ["Voice", "voice"],
@@ -63,7 +63,9 @@ export function LandingFooter({
               One workspace for buyer enquiries, stock checks and quote approvals.
             </p>
             <a
-              href={repository}
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="mt-4 inline-flex items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
             >
               <Github aria-hidden="true" size={17} /> GitHub
@@ -73,15 +75,29 @@ export function LandingFooter({
           <nav aria-label="Product" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
             <h3 className="mb-2 font-medium text-white">Product</h3>
             {sections.map(([label, id]) => (
-              <button key={id} type="button" onClick={() => onNavigate(id)} className="hover:text-white">
+              <a
+                key={id}
+                href={`#${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(id);
+                }}
+                className="hover:text-white"
+              >
                 {label}
-              </button>
+              </a>
             ))}
           </nav>
           <nav aria-label="Resources" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
             <h3 className="mb-2 font-medium text-white">Resources</h3>
             {resources.map(([label, path]) => (
-              <a key={path} href={`${repository}/blob/master/${path}`} className="inline-flex items-center gap-1 hover:text-white">
+              <a
+                key={path}
+                href={`${REPO_URL}/blob/master/${path}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-white"
+              >
                 {label} <ArrowUpRight aria-hidden="true" size={13} />
               </a>
             ))}
@@ -97,10 +113,24 @@ export function LandingFooter({
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 md:py-5 text-xs text-zinc-400">
           <span>© {new Date().getFullYear()} Sayan Shil</span>
-          <a href={`${repository}/blob/master/LICENSE`} className="hover:text-white">MIT License</a>
-          <button type="button" onClick={() => onNavigate("top")} className="ml-auto inline-flex items-center gap-2 hover:text-white">
+          <a
+            href={`${REPO_URL}/blob/master/LICENSE`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white"
+          >
+            MIT License
+          </a>
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("top");
+            }}
+            className="ml-auto inline-flex items-center gap-2 hover:text-white"
+          >
             Back to top <ArrowUp aria-hidden="true" size={15} />
-          </button>
+          </a>
         </div>
       </div>
     </footer>

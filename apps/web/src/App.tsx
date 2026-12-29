@@ -37,6 +37,13 @@ import { AuthPage, type AuthMode } from "./components/AuthPage";
 import { ComingSoonPage } from "./components/ComingSoonPage";
 import { LandingPage } from "./components/landing/LandingPage";
 import { COMING_SOON_MODE } from "./config/launch";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_TITLE,
+  INDEX_ROBOTS,
+  NOINDEX_ROBOTS,
+  updatePageSeo,
+} from "./config/seo";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { IntentRoutingWorkspace } from "./components/IntentRoutingWorkspace";
 import { PilotWorkspace } from "./components/PilotWorkspace";
@@ -448,6 +455,42 @@ export function App() {
 
   const activeNavLabel =
     navItems.find((item) => item.id === resolvedActiveView)?.label ?? "Overview";
+
+  useEffect(() => {
+    if (COMING_SOON_MODE && (showComingSoon || session !== null)) {
+      updatePageSeo({
+        title: "Coming Soon | QuoteKnit",
+        description:
+          "QuoteKnit is in pre-launch. Workspace access and sign-in open when we go live.",
+        canonicalPath: "/coming-soon",
+        robots: NOINDEX_ROBOTS,
+      });
+      return;
+    }
+    if (!session && !authMode) {
+      updatePageSeo({
+        title: DEFAULT_TITLE,
+        description: DEFAULT_DESCRIPTION,
+        canonicalPath: "/",
+        robots: INDEX_ROBOTS,
+      });
+      return;
+    }
+    if (!session) {
+      const isSignup = authMode === "signup";
+      updatePageSeo({
+        title: isSignup ? "Request Access | QuoteKnit" : "Sign In | QuoteKnit",
+        canonicalPath: isSignup ? "/signup" : "/login",
+        robots: NOINDEX_ROBOTS,
+      });
+      return;
+    }
+    updatePageSeo({
+      title: `${activeNavLabel} | QuoteKnit`,
+      canonicalPath: VIEW_PATHS[resolvedActiveView] ?? "/overview",
+      robots: NOINDEX_ROBOTS,
+    });
+  }, [session, authMode, showComingSoon, activeNavLabel, resolvedActiveView]);
 
   const currentStockOverrides = overrideLargeStock280
     ? { "TSH-BLK-220:L": 280 }

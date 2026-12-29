@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://quoteknit.sayanbuilds.me/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://quoteknit.sayanbuilds.me/og-image.png</image:loc>
+      <image:title>QuoteKnit — B2B Enquiry &amp; Quote Operations Software</image:title>
+      <image:caption>Turn buyer enquiries from Gmail, WhatsApp, web chat, and voice notes into verified, human-approved quotes.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://quoteknit.sayanbuilds.me/logo.svg</image:loc>
+      <image:title>QuoteKnit Logo</image:title>
+    </image:image>
+  </url>
+</urlset>

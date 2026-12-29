@@ -186,7 +186,7 @@ Every module passes strict CI static checks, Postgres migration smoke tests (`up
 
 ### Option 1 — Vercel + Supabase Cloud Production (Current Live Topology)
 
-1. Import `Sayan-CtrlZ/EnquiryOS` in Vercel with **Root Directory `./`** ([vercel.json](vercel.json) handles the Vite build, Python `api/index.py` bundling, and rewrites).
+1. Import `Sayan-CtrlZ/QuoteKnit` in Vercel with **Root Directory `./`** ([vercel.json](vercel.json) handles the Vite build, Python `api/index.py` bundling, and rewrites).
 2. Configure production environment variables in Vercel Project Settings (never commit `.env`):
    ```ini
    APP_ENV=production

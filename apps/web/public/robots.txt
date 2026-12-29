@@ -1,0 +1,36 @@
+# QuoteKnit (https://quoteknit.sayanbuilds.me)
+# Allow public landing page indexing for search engines and AI search crawlers.
+# Block private API, auth, pre-launch, and workspace routes.
+
+User-agent: *
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+Allow: /
+Disallow: /v1/
+Disallow: /api/
+Disallow: /health
+Disallow: /metrics
+Disallow: /overview
+Disallow: /inbox
+Disallow: /tickets
+Disallow: /pipeline
+Disallow: /products
+Disallow: /knowledge
+Disallow: /quality
+Disallow: /intent
+Disallow: /scale
+Disallow: /pilot
+Disallow: /governance
+Disallow: /simulator
+Disallow: /prototype
+Disallow: /login
+Disallow: /signin
+Disallow: /signup
+Disallow: /coming-soon
+
+Sitemap: https://quoteknit.sayanbuilds.me/sitemap.xml
