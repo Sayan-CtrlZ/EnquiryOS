@@ -1,7 +1,14 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import React, { useId, useRef, useState } from "react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import { CheckCircle2, FileText, Lock, ShieldCheck } from "lucide-react";
 import {
   GmailColorIcon,
@@ -93,6 +100,126 @@ const DEFAULT_EXTRACTION_STATUSES: ExtractionStatusItem[] = [
 ];
 
 const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const smoothstep = (t: number) => {
+  const c = clamp(t);
+  return c * c * (3 - 2 * c);
+};
+
+function ScrubWire({
+  progress,
+  range,
+  d,
+  className,
+  strokeWidth,
+  reduced,
+}: {
+  progress: MotionValue<number>;
+  range: [number, number];
+  d: string;
+  className?: string;
+  strokeWidth: number;
+  reduced: boolean;
+}) {
+  const [start, end] = range;
+  const span = Math.max(0.001, end - start);
+  const pathLength = useTransform(progress, (p) => smoothstep((p - start) / span));
+  const opacity = useTransform(progress, (p) => smoothstep((p - start) / (span * 0.45)));
+
+  return (
+    <motion.path
+      d={d}
+      style={reduced ? { pathLength: 1, opacity: 1 } : { pathLength, opacity }}
+      className={className}
+      strokeWidth={strokeWidth}
+    />
+  );
+}
+
+function ScrubNode({
+  progress,
+  range,
+  cx,
+  cy,
+  r,
+  className,
+  reduced,
+}: {
+  progress: MotionValue<number>;
+  range: [number, number];
+  cx: string;
+  cy: string;
+  r: string;
+  className?: string;
+  reduced: boolean;
+}) {
+  const [start, end] = range;
+  const span = Math.max(0.001, end - start);
+  const scale = useTransform(progress, (p) => smoothstep((p - start) / span));
+  const opacity = useTransform(progress, (p) => smoothstep((p - start) / span));
+
+  return (
+    <motion.circle
+      cx={cx}
+      cy={cy}
+      r={r}
+      style={
+        reduced
+          ? { opacity: 1, scale: 1 }
+          : { opacity, scale, transformOrigin: `${cx}px ${cy}px` }
+      }
+      className={className}
+      strokeWidth="1.2"
+    />
+  );
+}
+
+function ScrubReveal({
+  progress,
+  range,
+  y = 20,
+  x = 0,
+  scale = 1,
+  blur = 0,
+  reduced,
+  className,
+  children,
+}: {
+  progress: MotionValue<number>;
+  range: [number, number];
+  y?: number;
+  x?: number;
+  scale?: number;
+  blur?: number;
+  reduced: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [start, end] = range;
+  const span = Math.max(0.001, end - start);
+  const opacity = useTransform(progress, (p) => smoothstep((p - start) / (span * 0.85)));
+  const moveY = useTransform(progress, (p) => (1 - smoothstep((p - start) / span)) * y);
+  const moveX = useTransform(progress, (p) => (1 - smoothstep((p - start) / span)) * x);
+  const sc = useTransform(progress, (p) => scale + smoothstep((p - start) / span) * (1 - scale));
+  const filter = useTransform(progress, (p) => {
+    if (blur <= 0) return "none";
+    const px = (1 - smoothstep((p - start) / span)) * blur;
+    return px < 0.08 ? "none" : `blur(${px.toFixed(2)}px)`;
+  });
+
+  return (
+    <motion.div
+      style={
+        reduced
+          ? undefined
+          : { opacity, y: moveY, x: moveX, scale: sc, filter }
+      }
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 /* -------------------------------------------------------------------------- */
 /* Channel & Input Brand Marks (Official Colors)                              */
@@ -254,8 +381,28 @@ export const RetainerSolutionShowcase = React.forwardRef<
   ref,
 ) {
   const uid = useId().replace(/:/g, "");
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const shouldAnimate = animateBeams && !prefersReducedMotion;
+  const scrollRef = useRef<HTMLElement | null>(null);
+
+  const setSectionRef = (node: HTMLElement | null) => {
+    scrollRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  };
+
+  // Slow scroll-scrubbed reveal anchored across the section height
+  const { scrollYProgress } = useScroll({
+    target: scrollRef,
+    offset: ["start 88%", "end 88%"],
+  });
+
+  const slowProgress = useSpring(scrollYProgress, {
+    stiffness: 38,
+    damping: 20,
+    mass: 0.8,
+    restDelta: 0.0005,
+  });
 
   const [internalTool, setInternalTool] = useState<ChannelToolId | null>(null);
   const [hoveredTool, setHoveredTool] = useState<ChannelToolId | null>(null);
@@ -335,17 +482,6 @@ export const RetainerSolutionShowcase = React.forwardRef<
       "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.35) 30%, rgba(0,0,0,0.95) 100%)",
   });
 
-  const revealInitial = (y = 16, x = 0, scale = 1) =>
-    prefersReducedMotion ? false : { opacity: 0, y, x, scale };
-
-  const revealInView = { opacity: 1, y: 0, x: 0, scale: 1 };
-
-  const pathRevealInitial = prefersReducedMotion
-    ? false
-    : { pathLength: 0, opacity: 0 };
-
-  const pathRevealInView = { pathLength: 1, opacity: 1 };
-
   const viewOnce = { once: true, amount: "some" as const };
 
   const isLeftActive =
@@ -359,10 +495,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
 
   return (
     <section
-      ref={ref}
+      ref={setSectionRef}
       aria-labelledby={`${uid}-heading`}
       className={cn(
-        "relative mx-auto w-full max-w-[1168px] font-sans antialiased",
+        "relative mx-auto w-full max-w-[1168px] overflow-x-clip font-sans antialiased",
         themeClass("text-[#18181F]", "text-zinc-100", "dark:text-zinc-100"),
         className,
       )}
@@ -371,11 +507,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
       {/* Beat 1: Header Block */}
       <header className="mx-auto flex max-w-[700px] flex-col items-center text-center">
         {eyebrow && (
-          <motion.div
-            initial={revealInitial(10, 0, 0.94)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.45, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.0, 0.14]}
+            y={14}
+            scale={0.94}
+            reduced={prefersReducedMotion}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.09em]",
               themeClass(
@@ -400,7 +537,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
               />
             </span>
             <span>{eyebrow}</span>
-          </motion.div>
+          </ScrubReveal>
         )}
 
         <h2
@@ -411,45 +548,37 @@ export const RetainerSolutionShowcase = React.forwardRef<
           )}
         >
           {headingLines.map((line, idx) => (
-            <motion.span
+            <ScrubReveal
               key={idx}
+              progress={slowProgress}
+              range={[0.04 + idx * 0.06, 0.2 + idx * 0.06]}
+              y={18}
+              blur={6}
+              reduced={prefersReducedMotion}
               className="block"
-              initial={
-                prefersReducedMotion
-                  ? false
-                  : { opacity: 0, y: 16, filter: "blur(6px)" }
-              }
-              whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              viewport={viewOnce}
-              transition={{
-                duration: 0.55,
-                delay: 0.06 + idx * 0.08,
-                ease: SMOOTH_EASE,
-              }}
             >
               {line}
-            </motion.span>
+            </ScrubReveal>
           ))}
         </h2>
 
         {subtitle && (
-          <motion.p
-            aria-live="polite"
-            initial={revealInitial(12)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.5, delay: 0.18, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.14, 0.3]}
+            y={14}
+            reduced={prefersReducedMotion}
             className={cn(
               "mt-3.5 min-h-[4.65em] sm:min-h-[3.1em] max-w-[540px] text-[13.5px] leading-[1.55] sm:text-[15px]",
               themeClass("text-[#6E6E7A]", "text-zinc-400", "dark:text-zinc-400"),
             )}
           >
-            {subtitle}
-          </motion.p>
+            <span aria-live="polite">{subtitle}</span>
+          </ScrubReveal>
         )}
       </header>
 
-      {/* Beat 2: 6-Node Integration Hub + Animated Beam Connectors */}
+      {/* Beat 2: 6-Node Integration Hub + Slow Scroll-Drawn Wires */}
       <div className="relative mt-10 sm:mt-12">
         {/* Desktop and tablet connector lines (6 nodes -> Hub -> 4 cards) */}
         <svg
@@ -460,12 +589,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
           className="pointer-events-none absolute inset-x-0 top-0 hidden h-[296px] w-full md:block"
         >
           {/* Left Top (Gmail) -> Left Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.28, 0.44]}
             d="M 192 27 L 260 27 Q 274 27 274 41 L 274 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.25, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "gmail"
@@ -475,12 +603,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "gmail" ? 1.55 : 1.15}
           />
           {/* Left Mid (WhatsApp) -> Left Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.32, 0.46]}
             d="M 192 106 L 274 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.45, delay: 0.3, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "whatsapp"
@@ -490,12 +617,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "whatsapp" ? 1.55 : 1.15}
           />
           {/* Left Bottom (Web Chat) -> Left Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.36, 0.5]}
             d="M 192 185 L 260 185 Q 274 185 274 171 L 274 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.35, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "webchat"
@@ -505,12 +631,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "webchat" ? 1.55 : 1.15}
           />
           {/* Left Junction -> Center Hub */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.44, 0.58]}
             d="M 274 106 L 504 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.4, delay: 0.42, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               isLeftActive ? activeLineStrokeClass : lineStrokeClass,
@@ -519,12 +644,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
           />
 
           {/* Right Top (Voice Notes) -> Right Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.28, 0.44]}
             d="M 976 27 L 908 27 Q 894 27 894 41 L 894 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.25, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "voice"
@@ -534,12 +658,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "voice" ? 1.55 : 1.15}
           />
           {/* Right Mid (Catalog CSV) -> Right Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.32, 0.46]}
             d="M 976 106 L 894 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.45, delay: 0.3, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "catalog"
@@ -549,12 +672,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "catalog" ? 1.55 : 1.15}
           />
           {/* Right Bottom (PDF Policies) -> Right Junction */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.36, 0.5]}
             d="M 976 185 L 908 185 Q 894 185 894 171 L 894 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.35, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               activeHighlightTool === "policies"
@@ -564,12 +686,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={activeHighlightTool === "policies" ? 1.55 : 1.15}
           />
           {/* Right Junction -> Center Hub */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.44, 0.58]}
             d="M 894 106 L 664 106"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.4, delay: 0.42, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               isRightActive ? activeLineStrokeClass : lineStrokeClass,
@@ -578,12 +699,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
           />
 
           {/* Center Hub -> Bottom Distribution Bus */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.48, 0.6]}
             d="M 584 140 L 584 240"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.4, delay: 0.45, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               hoveredCard || activeHighlightTool
@@ -594,12 +714,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
           />
 
           {/* Bottom Bus -> Card 1 (Unified Inbox) */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.6, 0.76]}
             d="M 584 240 L 153 240 Q 139 240 139 254 L 139 296"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.52, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               hoveredCard === "inbox" ? activeLineStrokeClass : lineStrokeClass,
@@ -607,12 +726,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={hoveredCard === "inbox" ? 1.55 : 1.15}
           />
           {/* Bottom Bus -> Card 2 (Extraction & Pricing) */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.58, 0.72]}
             d="M 584 240 L 450 240 Q 436 240 436 254 L 436 296"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.5, delay: 0.54, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               hoveredCard === "extraction"
@@ -622,12 +740,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={hoveredCard === "extraction" ? 1.55 : 1.15}
           />
           {/* Bottom Bus -> Card 3 (RAG Policy Agent) */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.58, 0.72]}
             d="M 584 240 L 719 240 Q 733 240 733 254 L 733 296"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.5, delay: 0.54, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               hoveredCard === "rag" ? activeLineStrokeClass : lineStrokeClass,
@@ -635,12 +752,11 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={hoveredCard === "rag" ? 1.55 : 1.15}
           />
           {/* Bottom Bus -> Card 4 (Approval & Follow-Ups) */}
-          <motion.path
+          <ScrubWire
+            progress={slowProgress}
+            range={[0.6, 0.76]}
             d="M 584 240 L 1016 240 Q 1030 240 1030 254 L 1030 296"
-            initial={pathRevealInitial}
-            whileInView={pathRevealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.52, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={cn(
               "transition-colors duration-200",
               hoveredCard === "approval"
@@ -650,7 +766,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
             strokeWidth={hoveredCard === "approval" ? 1.55 : 1.15}
           />
 
-          {/* Continuous Animated Colored Data Beams */}
+          {/* Calm Continuous Animated Colored Data Beams */}
           {shouldAnimate && (
             <>
               <motion.path
@@ -664,10 +780,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.6,
+                  duration: 3.8,
                   delay: 0.7,
                   repeat: Infinity,
-                  repeatDelay: 1.5,
+                  repeatDelay: 2.2,
                   ease: "easeInOut",
                 }}
               />
@@ -682,10 +798,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.4,
-                  delay: 1.35,
+                  duration: 3.4,
+                  delay: 1.5,
                   repeat: Infinity,
-                  repeatDelay: 1.6,
+                  repeatDelay: 2.4,
                   ease: "easeInOut",
                 }}
               />
@@ -700,10 +816,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.6,
-                  delay: 2.0,
+                  duration: 3.8,
+                  delay: 2.3,
                   repeat: Infinity,
-                  repeatDelay: 1.5,
+                  repeatDelay: 2.2,
                   ease: "easeInOut",
                 }}
               />
@@ -718,10 +834,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.6,
-                  delay: 1.0,
+                  duration: 3.8,
+                  delay: 1.1,
                   repeat: Infinity,
-                  repeatDelay: 1.5,
+                  repeatDelay: 2.2,
                   ease: "easeInOut",
                 }}
               />
@@ -736,10 +852,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.4,
-                  delay: 1.7,
+                  duration: 3.4,
+                  delay: 1.9,
                   repeat: Infinity,
-                  repeatDelay: 1.6,
+                  repeatDelay: 2.4,
                   ease: "easeInOut",
                 }}
               />
@@ -754,10 +870,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.6,
-                  delay: 2.35,
+                  duration: 3.8,
+                  delay: 2.7,
                   repeat: Infinity,
-                  repeatDelay: 1.5,
+                  repeatDelay: 2.2,
                   ease: "easeInOut",
                 }}
               />
@@ -774,10 +890,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.9, 0.9, 0],
                 }}
                 transition={{
-                  duration: 2.4,
-                  delay: 2.6,
+                  duration: 3.8,
+                  delay: 3.0,
                   repeat: Infinity,
-                  repeatDelay: 1.8,
+                  repeatDelay: 2.6,
                   ease: "easeInOut",
                 }}
               />
@@ -792,10 +908,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.9, 0.9, 0],
                 }}
                 transition={{
-                  duration: 2.1,
-                  delay: 2.95,
+                  duration: 3.4,
+                  delay: 3.35,
                   repeat: Infinity,
-                  repeatDelay: 2.0,
+                  repeatDelay: 2.6,
                   ease: "easeInOut",
                 }}
               />
@@ -810,10 +926,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.95, 0.95, 0],
                 }}
                 transition={{
-                  duration: 2.1,
-                  delay: 3.15,
+                  duration: 3.4,
+                  delay: 3.6,
                   repeat: Infinity,
-                  repeatDelay: 2.0,
+                  repeatDelay: 2.6,
                   ease: "easeInOut",
                 }}
               />
@@ -828,10 +944,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   opacity: [0, 0.9, 0.9, 0],
                 }}
                 transition={{
-                  duration: 2.4,
-                  delay: 3.4,
+                  duration: 3.8,
+                  delay: 3.9,
                   repeat: Infinity,
-                  repeatDelay: 1.8,
+                  repeatDelay: 2.6,
                   ease: "easeInOut",
                 }}
               />
@@ -839,38 +955,32 @@ export const RetainerSolutionShowcase = React.forwardRef<
           )}
 
           {/* Junction Nodes */}
-          <motion.circle
+          <ScrubNode
+            progress={slowProgress}
+            range={[0.42, 0.5]}
             cx="274"
             cy="106"
             r="3.2"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={viewOnce}
-            transition={{ duration: 0.3, delay: 0.48, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={nodeFillClass}
-            strokeWidth="1.2"
           />
-          <motion.circle
+          <ScrubNode
+            progress={slowProgress}
+            range={[0.42, 0.5]}
             cx="894"
             cy="106"
             r="3.2"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={viewOnce}
-            transition={{ duration: 0.3, delay: 0.48, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={nodeFillClass}
-            strokeWidth="1.2"
           />
-          <motion.circle
+          <ScrubNode
+            progress={slowProgress}
+            range={[0.57, 0.63]}
             cx="584"
             cy="240"
             r="3.2"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={viewOnce}
-            transition={{ duration: 0.3, delay: 0.56, ease: SMOOTH_EASE }}
+            reduced={prefersReducedMotion}
             className={nodeFillClass}
-            strokeWidth="1.2"
           />
         </svg>
 
@@ -878,11 +988,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
         <div className="relative z-10 grid grid-cols-1 items-center gap-4 md:grid-cols-[clamp(144px,19%,192px)_1fr_clamp(144px,19%,192px)] md:h-[212px] md:gap-0">
           {/* Left Stack: Buyer Channels */}
           <div className="grid grid-cols-3 gap-2.5 md:flex md:flex-col md:justify-between md:gap-[25px]">
-            <motion.div
-              initial={revealInitial(0, -16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.2, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.18, 0.34]}
+              x={-44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -897,13 +1009,15 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={GmailColorIcon} label="Gmail" />
               </button>
-            </motion.div>
+            </ScrubReveal>
 
-            <motion.div
-              initial={revealInitial(0, -16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.26, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.24, 0.4]}
+              x={-44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -918,13 +1032,15 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={WhatsAppColorIcon} label="WhatsApp" />
               </button>
-            </motion.div>
+            </ScrubReveal>
 
-            <motion.div
-              initial={revealInitial(0, -16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.32, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.3, 0.46]}
+              x={-44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -939,7 +1055,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={WebChatColorIcon} label="Web Chat" />
               </button>
-            </motion.div>
+            </ScrubReveal>
           </div>
 
           {/* Center Hub Pill: QuoteKnit */}
@@ -957,11 +1073,13 @@ export const RetainerSolutionShowcase = React.forwardRef<
                    M50 144 C50 112 150 136 150 102 M150 144V102 M250 144 C250 112 150 136 150 102"
               />
             </svg>
-            <motion.div
-              initial={revealInitial(8, 0, 0.9)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.5, delay: 0.16, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.12, 0.3]}
+              y={14}
+              scale={0.88}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <motion.div
                 animate={
@@ -992,16 +1110,18 @@ export const RetainerSolutionShowcase = React.forwardRef<
                   </span>
                 </div>
               </motion.div>
-            </motion.div>
+            </ScrubReveal>
           </div>
 
           {/* Right Stack: Inputs & Knowledge Sources */}
           <div className="grid grid-cols-3 gap-2.5 md:flex md:flex-col md:justify-between md:gap-[25px]">
-            <motion.div
-              initial={revealInitial(0, 16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.2, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.18, 0.34]}
+              x={44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -1016,13 +1136,15 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={VoiceColorIcon} label="Voice Notes" />
               </button>
-            </motion.div>
+            </ScrubReveal>
 
-            <motion.div
-              initial={revealInitial(0, 16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.26, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.24, 0.4]}
+              x={44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -1037,13 +1159,15 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={SheetsColorIcon} label="Catalog CSV" />
               </button>
-            </motion.div>
+            </ScrubReveal>
 
-            <motion.div
-              initial={revealInitial(0, 16)}
-              whileInView={revealInView}
-              viewport={viewOnce}
-              transition={{ duration: 0.45, delay: 0.32, ease: SMOOTH_EASE }}
+            <ScrubReveal
+              progress={slowProgress}
+              range={[0.3, 0.46]}
+              x={44}
+              y={0}
+              blur={4}
+              reduced={prefersReducedMotion}
             >
               <button
                 type="button"
@@ -1058,20 +1182,24 @@ export const RetainerSolutionShowcase = React.forwardRef<
               >
                 <ChannelBadge Icon={PdfColorIcon} label="PDF Policies" />
               </button>
-            </motion.div>
+            </ScrubReveal>
           </div>
         </div>
 
-        {/* Beat 3: Bottom 4 Agent & Feature Cards */}
+        {/* Beat 3: Bottom 4 Agent & Feature Cards (Slow Scroll-Scrubbed Stagger) */}
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 md:mt-[84px] xl:grid-cols-4">
           {/* ============================================================== */}
           {/* CARD 1: Unified Inbox (Lavender)                               */}
           {/* ============================================================== */}
-          <motion.article
-            initial={revealInitial(24, 0, 0.98)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.38, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.62, 0.8]}
+            y={42}
+            scale={0.96}
+            blur={6}
+            reduced={prefersReducedMotion}
+          >
+          <article
             onMouseEnter={() => setHoveredCard("inbox")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
@@ -1209,11 +1337,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 </div>
               </div>
 
-              <motion.div
-                initial={revealInitial(16, 0, 0.96)}
-                whileInView={revealInView}
-                viewport={viewOnce}
-                transition={{ duration: 0.5, delay: 0.52, ease: SMOOTH_EASE }}
+              <ScrubReveal
+                progress={slowProgress}
+                range={[0.74, 0.88]}
+                y={22}
+                scale={0.95}
+                reduced={prefersReducedMotion}
                 className="absolute right-4 top-5 z-30 w-[128px]"
               >
                 <div className="rounded-[14px] border border-white/[0.14] bg-black/85 px-3.5 py-3 shadow-[0_16px_36px_-8px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-transform duration-200 group-hover:-translate-y-1">
@@ -1229,18 +1358,23 @@ export const RetainerSolutionShowcase = React.forwardRef<
                     Sample view
                   </div>
                 </div>
-              </motion.div>
+              </ScrubReveal>
             </div>
-          </motion.article>
+          </article>
+          </ScrubReveal>
 
           {/* ============================================================== */}
           {/* CARD 2: Extraction & Pricing (Sky Blue)                        */}
           {/* ============================================================== */}
-          <motion.article
-            initial={revealInitial(24, 0, 0.98)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.45, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.68, 0.86]}
+            y={42}
+            scale={0.96}
+            blur={6}
+            reduced={prefersReducedMotion}
+          >
+          <article
             onMouseEnter={() => setHoveredCard("extraction")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
@@ -1305,11 +1439,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 </div>
               </div>
 
-              <motion.div
-                initial={revealInitial(16, 0, 0.96)}
-                whileInView={revealInView}
-                viewport={viewOnce}
-                transition={{ duration: 0.5, delay: 0.58, ease: SMOOTH_EASE }}
+              <ScrubReveal
+                progress={slowProgress}
+                range={[0.78, 0.92]}
+                y={22}
+                scale={0.95}
+                reduced={prefersReducedMotion}
                 className="absolute inset-x-4 top-2 z-30"
               >
                 <div className="rounded-[14px] border border-white/[0.14] bg-[#0a0c12]/95 px-4 py-3 shadow-[0_16px_36px_-8px_rgba(0,0,0,0.85)] backdrop-blur-md transition-transform duration-200 group-hover:-translate-y-1">
@@ -1344,8 +1479,8 @@ export const RetainerSolutionShowcase = React.forwardRef<
                                 whileInView={{ width: `${status.percent}%` }}
                                 viewport={viewOnce}
                                 transition={{
-                                  duration: 0.7,
-                                  delay: 0.62 + idx * 0.08,
+                                  duration: 0.95,
+                                  delay: 0.2 + idx * 0.14,
                                   ease: SMOOTH_EASE,
                                 }}
                                 style={{ backgroundColor: status.color }}
@@ -1361,18 +1496,23 @@ export const RetainerSolutionShowcase = React.forwardRef<
                     })}
                   </div>
                 </div>
-              </motion.div>
+              </ScrubReveal>
             </div>
-          </motion.article>
+          </article>
+          </ScrubReveal>
 
           {/* ============================================================== */}
           {/* CARD 3: RAG Policy Agent (Emerald / Teal, NEW 4th card)       */}
           {/* ============================================================== */}
-          <motion.article
-            initial={revealInitial(24, 0, 0.98)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.52, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.74, 0.92]}
+            y={42}
+            scale={0.96}
+            blur={6}
+            reduced={prefersReducedMotion}
+          >
+          <article
             onMouseEnter={() => setHoveredCard("rag")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
@@ -1455,11 +1595,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
               </div>
 
               {/* Floating Grounded Citation Popover */}
-              <motion.div
-                initial={revealInitial(16, 0, 0.96)}
-                whileInView={revealInView}
-                viewport={viewOnce}
-                transition={{ duration: 0.5, delay: 0.64, ease: SMOOTH_EASE }}
+              <ScrubReveal
+                progress={slowProgress}
+                range={[0.82, 0.96]}
+                y={22}
+                scale={0.95}
+                reduced={prefersReducedMotion}
                 className="absolute left-4 right-4 top-2 z-30"
               >
                 <div className="rounded-[14px] border border-emerald-400/20 bg-[#060f0c]/95 px-3.5 py-3 shadow-[0_16px_36px_-8px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-transform duration-200 group-hover:-translate-y-1">
@@ -1480,18 +1621,23 @@ export const RetainerSolutionShowcase = React.forwardRef<
                     <span className="truncate">{ragSource}</span>
                   </div>
                 </div>
-              </motion.div>
+              </ScrubReveal>
             </div>
-          </motion.article>
+          </article>
+          </ScrubReveal>
 
           {/* ============================================================== */}
           {/* CARD 4: Approval & Follow-Ups (Peach / Apricot)                */}
           {/* ============================================================== */}
-          <motion.article
-            initial={revealInitial(24, 0, 0.98)}
-            whileInView={revealInView}
-            viewport={viewOnce}
-            transition={{ duration: 0.55, delay: 0.59, ease: SMOOTH_EASE }}
+          <ScrubReveal
+            progress={slowProgress}
+            range={[0.78, 0.96]}
+            y={42}
+            scale={0.96}
+            blur={6}
+            reduced={prefersReducedMotion}
+          >
+          <article
             onMouseEnter={() => setHoveredCard("approval")}
             onMouseLeave={() => setHoveredCard(null)}
             className={cn(
@@ -1564,11 +1710,12 @@ export const RetainerSolutionShowcase = React.forwardRef<
                 </div>
               </div>
 
-              <motion.div
-                initial={revealInitial(16, 0, 0.96)}
-                whileInView={revealInView}
-                viewport={viewOnce}
-                transition={{ duration: 0.5, delay: 0.7, ease: SMOOTH_EASE }}
+              <ScrubReveal
+                progress={slowProgress}
+                range={[0.86, 0.99]}
+                y={22}
+                scale={0.95}
+                reduced={prefersReducedMotion}
                 className="absolute left-7 right-7 top-[46px] z-30"
               >
                 <div className="rounded-[14px] border border-white/[0.14] bg-black/92 px-4 py-3 shadow-[0_16px_36px_-8px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-transform duration-200 group-hover:-translate-y-1">
@@ -1593,9 +1740,10 @@ export const RetainerSolutionShowcase = React.forwardRef<
                     </span>
                   </div>
                 </div>
-              </motion.div>
+              </ScrubReveal>
             </div>
-          </motion.article>
+          </article>
+          </ScrubReveal>
         </div>
       </div>
     </section>

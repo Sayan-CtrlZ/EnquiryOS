@@ -4,16 +4,16 @@
 
 import * as React from "react";
 
-/* Card geometry, in card units (540 units wide, 820 tall). */
+/* Card geometry, in card units (540 units wide, 650 tall). */
 const CW = 540;
-const CH = 820;
-const CR = 40;
+const CH = 650;
+const CR = 36;
 const HN = CH / CW;
 const RN = CR / CW;
 const BX = 0.28 * CW;
 const BY = 0.14 * CW;
 
-export type PeakChartPalette = "iris" | "amber";
+export type PeakChartPalette = "obsidian" | "graphite" | "iris" | "amber";
 
 interface ShadeSpec {
   shape: [number, number, number, number, number];
@@ -55,6 +55,80 @@ interface PaletteConfig {
 }
 
 const PALETTES: Record<PeakChartPalette, PaletteConfig> = {
+  obsidian: {
+    fieldFill: "#1a1a1f",
+    shades: [
+      { shape: [0.46, 0.15, 0.92, 0.34, 0.08], color: "#050507", opacity: 0.98 },
+      { shape: [0.68, 0.22, 0.72, 0.32, -0.22], color: "#07070a", opacity: 0.9 },
+      { shape: [0.48, 0.62, 0.56, 0.28, -0.25], color: "#52525b", opacity: 0.34 },
+      { shape: [0.82, 0.78, 0.42, 0.25, 0.35], color: "#71717a", opacity: 0.18 },
+      { shape: [0.5, 1.32, 1.05, 0.44, 0.0], color: "#040406", opacity: 0.92 },
+      { shape: [0.05, 0.62, 0.22, 0.92, 0.0], color: "#030304", opacity: 0.45 },
+    ],
+    rims: [
+      { shape: [0.11, -0.032, 0.048], color: "#3f3f46", opacity: 0.55 },
+      { shape: [0.058, -0.014, 0.018], color: "#a1a1aa", opacity: 0.45 },
+      { shape: [0.032, -0.011, 0.014], color: "#f4f4f5", opacity: 0.34 },
+    ],
+    halo: { cx: 0.5, cy: 0.6, sx: 0.26, sy: 0.24, opacity: 0.28, color: "#52525b" },
+    lineColor: "#f4f4f5",
+    gridColor: "#d4d4d8",
+    gridAlpha: 0.1,
+    dotTop: "#a1a1aa",
+    dotMid: "#e4e4e7",
+    dotBottom: "#ffffff",
+    dotGlow: "#d4d4d8",
+    pulseColor: "#e4e4e7",
+    guideColor: "rgba(255,255,255,0.2)",
+    surfaceBg: "rgba(12,12,15,0.88)",
+    surfaceBorder: "rgba(255,255,255,0.16)",
+    pillBg: "rgba(255,255,255,0.06)",
+    pillText: "#e4e4e7",
+    accentText: "#f4f4f5",
+    accentDot: "#e4e4e7",
+    badgeBg: "rgba(255,255,255,0.08)",
+    badgeBorder: "rgba(255,255,255,0.2)",
+    badgeText: "#f4f4f5",
+    mutedText: "#a1a1aa",
+    subtleBorder: "rgba(255,255,255,0.1)",
+  },
+  graphite: {
+    fieldFill: "#151518",
+    shades: [
+      { shape: [0.46, 0.15, 0.92, 0.34, 0.08], color: "#040405", opacity: 0.98 },
+      { shape: [0.68, 0.22, 0.72, 0.32, -0.22], color: "#060608", opacity: 0.9 },
+      { shape: [0.48, 0.62, 0.56, 0.28, -0.25], color: "#3f3f46", opacity: 0.36 },
+      { shape: [0.82, 0.78, 0.42, 0.25, 0.35], color: "#71717a", opacity: 0.15 },
+      { shape: [0.5, 1.32, 1.05, 0.44, 0.0], color: "#030304", opacity: 0.94 },
+      { shape: [0.05, 0.62, 0.22, 0.92, 0.0], color: "#020203", opacity: 0.48 },
+    ],
+    rims: [
+      { shape: [0.11, -0.032, 0.048], color: "#323238", opacity: 0.5 },
+      { shape: [0.058, -0.014, 0.018], color: "#8a8a93", opacity: 0.38 },
+      { shape: [0.032, -0.011, 0.014], color: "#e4e4e7", opacity: 0.28 },
+    ],
+    halo: { cx: 0.5, cy: 0.6, sx: 0.26, sy: 0.24, opacity: 0.22, color: "#3f3f46" },
+    lineColor: "#d4d4d8",
+    gridColor: "#a1a1aa",
+    gridAlpha: 0.09,
+    dotTop: "#71717a",
+    dotMid: "#d4d4d8",
+    dotBottom: "#f4f4f5",
+    dotGlow: "#a1a1aa",
+    pulseColor: "#d4d4d8",
+    guideColor: "rgba(255,255,255,0.18)",
+    surfaceBg: "rgba(10,10,13,0.9)",
+    surfaceBorder: "rgba(255,255,255,0.14)",
+    pillBg: "rgba(255,255,255,0.05)",
+    pillText: "#d4d4d8",
+    accentText: "#e4e4e7",
+    accentDot: "#a1a1aa",
+    badgeBg: "rgba(255,255,255,0.06)",
+    badgeBorder: "rgba(255,255,255,0.16)",
+    badgeText: "#e4e4e7",
+    mutedText: "#9ca3af",
+    subtleBorder: "rgba(255,255,255,0.09)",
+  },
   iris: {
     fieldFill: "#3a2e8c",
     shades: [
@@ -198,6 +272,7 @@ export interface PeakChartProps {
   badgeText?: string;
   stats?: PeakChartStat[];
   updatedText?: string;
+  showPeakAxisLabel?: boolean;
   trend?: "up" | "down" | "none";
   periods?: string[];
   period?: string;
@@ -585,13 +660,14 @@ export function PeakChart({
   caption,
   badgeText,
   stats,
-  updatedText = "Sample preview",
+  updatedText = "Sample data",
+  showPeakAxisLabel = false,
   trend = "up",
   periods = ["Weekly", "Monthly", "Yearly"],
   period,
   defaultPeriod = "Monthly",
   onPeriodChange,
-  palette = "iris",
+  palette = "obsidian",
   width = 392,
   loop = 0,
   backdrop = false,
@@ -1046,33 +1122,18 @@ export function PeakChart({
           zIndex: 4,
         }}
       >
-        <div style={{ display: "inline-flex", alignItems: "center", gap: px(9), minWidth: 0 }}>
-          <span
-            aria-hidden
-            style={{
-              width: Math.max(6, 9 * u),
-              height: Math.max(6, 9 * u),
-              borderRadius: 999,
-              background: theme.accentDot,
-              boxShadow: `0 0 ${Math.max(6, 12 * u)}px ${theme.accentDot}`,
-              flex: "none",
-            }}
-          />
-          <p
-            data-part="updated"
-            style={{
-              margin: 0,
-              whiteSpace: "nowrap",
-              fontSize: scaledMin(15.5, 10),
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              fontWeight: 500,
-              color: theme.mutedText,
-            }}
-          >
-            {updatedText}
-          </p>
-        </div>
+        <p
+          data-part="updated"
+          style={{
+            margin: 0,
+            whiteSpace: "nowrap",
+            fontSize: scaledMin(14.5, 10),
+            fontWeight: 500,
+            color: theme.mutedText,
+          }}
+        >
+          {updatedText}
+        </p>
 
         <button
           ref={pillRef}
@@ -1245,25 +1306,25 @@ export function PeakChart({
       </div>
 
       {/* Axis range row */}
-      {(startLabel || endLabel || peakLabel) && (
+      {(startLabel || endLabel || (showPeakAxisLabel && peakLabel)) && (
         <div
           aria-hidden
           style={{
             position: "absolute",
             left: px(36),
             right: px(36),
-            top: px(388),
+            top: px(386),
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            fontSize: scaledMin(14.5, 9.5),
+            fontSize: scaledMin(14, 9.5),
             color: theme.mutedText,
-            opacity: 0.9,
+            opacity: 0.78,
             whiteSpace: "nowrap",
           }}
         >
           <span>{startLabel}</span>
-          {peakLabel && (
+          {showPeakAxisLabel && peakLabel && (
             <span style={{ color: theme.accentText, fontWeight: 500 }}>
               Peak · {peakLabel}
             </span>
@@ -1278,8 +1339,8 @@ export function PeakChart({
           position: "absolute",
           left: px(36),
           right: px(36),
-          top: px(438),
-          bottom: px(32),
+          top: px(432),
+          bottom: px(38),
           display: "flex",
           flexDirection: "column",
           justifyContent: "flex-end",

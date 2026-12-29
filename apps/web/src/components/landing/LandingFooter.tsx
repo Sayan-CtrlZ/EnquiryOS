@@ -6,8 +6,10 @@ import { ParallaxOffset } from "./Parallax";
 const repository = "https://github.com/Sayan-CtrlZ/EnquiryOS";
 const sections = [
   ["Features", "features"],
+  ["Voice", "voice"],
   ["Folders", "folders"],
   ["How it works", "how-it-works"],
+  ["Roles", "security"],
   ["FAQ", "faq"],
 ];
 const resources = [

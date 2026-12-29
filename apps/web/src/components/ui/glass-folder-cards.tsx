@@ -76,6 +76,8 @@ export type GlassFolderProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Programmatically trigger the subtle hover-peek state without pointer hover. */
+  peek?: boolean;
   /** Called when a file is chosen while the folder is open. */
   onFileSelect?: (file: FolderFile, index: number) => void;
   /** Width in px. Everything else scales with it; the height is 0.96 × width. */
@@ -484,6 +486,23 @@ const SAMPLE_FILES: FolderFile[] = [
   { name: "Brief.pdf", meta: "PDF · 1.2 MB" },
 ];
 
+const FolderPeekContext = React.createContext<boolean>(false);
+
+/** Lets a parent scroll container trigger GlassFolder's hover-peek state without prop drilling. */
+export function FolderPeekProvider({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <FolderPeekContext.Provider value={active}>
+      {children}
+    </FolderPeekContext.Provider>
+  );
+}
+
 export default function GlassFolder({
   label = "My Files",
   meta,
@@ -500,6 +519,7 @@ export default function GlassFolder({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  peek,
   onFileSelect,
   width = 340,
   appear = true,
@@ -507,6 +527,8 @@ export default function GlassFolder({
   className,
   style,
 }: GlassFolderProps) {
+  const ctxPeek = React.useContext(FolderPeekContext);
+  const isPeeking = peek ?? ctxPeek;
   const uid = React.useId().replace(/:/g, "");
   const rootRef = React.useRef<HTMLDivElement>(null);
   const filesRef = React.useRef<HTMLDivElement>(null);
@@ -666,6 +688,7 @@ export default function GlassFolder({
       className={"gf-root" + (className ? " " + className : "")}
       data-tone={tone}
       data-open={open || undefined}
+      data-peek={isPeeking || undefined}
       data-entered={entered || undefined}
       data-place={labelPlacement}
       style={{ width, height: (H + HEADROOM) * k, ...style }}
@@ -870,7 +893,7 @@ const GF_CSS = `
   isolation: isolate;
 }
 .gf-root[data-tone="dark"] { --gf-ink: #f5f5f7; --gf-ink-soft: rgba(245, 245, 247, .58); }
-.gf-root:hover, .gf-root:focus-within { --gf-hinge: -11deg; --gf-lift: -34px; --gf-spread: 8px; --gf-fan: 1.4deg; --gf-stack: 10px; }
+.gf-root:hover, .gf-root:focus-within, .gf-root[data-peek] { --gf-hinge: -11deg; --gf-lift: -34px; --gf-spread: 8px; --gf-fan: 1.4deg; --gf-stack: 10px; }
 .gf-root[data-open] { --gf-hinge: -24deg; --gf-lift: -96px; --gf-spread: 40px; --gf-fan: 5deg; --gf-stack: 30px; }
 
 .gf-stage {

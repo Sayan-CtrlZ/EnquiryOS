@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
-  CheckCircle2,
-  Lock,
   Menu,
   X,
 } from "lucide-react";
@@ -15,6 +13,7 @@ import {
   WebChatColorIcon,
   WhatsAppColorIcon,
 } from "@/components/ui/brand-icons";
+import { CardDeal, type DealCard } from "@/components/ui/card-deal";
 import GlassFolder, { type ArtRecipe, type FolderFile } from "@/components/ui/glass-folder-cards";
 import { PeakChart } from "@/components/ui/peak-chart";
 import { RetainerSolutionShowcase, type ChannelToolId } from "@/components/ui/retainer-solution-showcase";
@@ -23,6 +22,11 @@ import { EnquiryOSIcon } from "@/components/brand/enquiryos-logo";
 import { ParallaxOffset } from "./Parallax";
 import { SilkShaderBackground } from "./SilkShaderBackground";
 import { EnquiryPreview } from "./EnquiryPreview";
+import { VoiceIntakeSection } from "./VoiceIntakeSection";
+import { FolderArcSection } from "./FolderArcSection";
+import { SalesDeskShowcase } from "./SalesDeskShowcase";
+import { RolesGuardrailsSection } from "./RolesGuardrailsSection";
+import { DeploymentModesSection } from "./DeploymentModesSection";
 import { LandingFooter } from "./LandingFooter";
 
 interface LandingPageProps {
@@ -48,37 +52,40 @@ const CHANNEL_STRIP = [
   { label: "PDF Policies", Icon: PdfColorIcon },
 ] as const;
 
-const INCOMING_MESSAGES = [
+const HOW_IT_WORKS_DEAL_ITEMS = [
   {
-    platform: "WhatsApp",
-    sender: "Al-Noor Apparel",
-    text: "500 black cotton T-shirts, 220 GSM to Dubai.",
-    time: "10:14",
-    Icon: WhatsAppColorIcon,
+    title: "Receive",
+    line: "Every buyer email, WhatsApp chat, and voice note lands in one thread.",
   },
   {
-    platform: "Gmail",
-    sender: "Purchasing Desk",
-    text: "Size split attached: 200 M, 300 L, plain.",
-    time: "10:18",
-    Icon: GmailColorIcon,
+    title: "Draft",
+    line: "Sizes, fabric, and delivery dates are pulled straight into a clean quote.",
   },
   {
-    platform: "Web Chat",
-    sender: "Horizon Retail",
-    text: "Can you deliver before 15 January 2027?",
-    time: "10:21",
-    Icon: WebChatColorIcon,
+    title: "Approve",
+    line: "Your team checks stock and rates, then signs off before anything leaves.",
+  },
+  {
+    title: "Follow Up",
+    line: "Approved quotes send safely and gentle reminders stop when buyers reply.",
   },
 ] as const;
 
-const DRAFT_SPEC_ROWS = [
-  { label: "Product", value: "Cotton T-Shirt" },
-  { label: "Fabric", value: "220 GSM · Black" },
-  { label: "Sizes", value: "200 M · 300 L" },
-  { label: "Destination", value: "Dubai" },
-  { label: "Deadline", value: "15 Jan 2027" },
-] as const;
+const HOW_IT_WORKS_DEAL_CARDS: DealCard[] = HOW_IT_WORKS_DEAL_ITEMS.map((c) => ({
+  label: `${c.title}: ${c.line}`,
+  content: (
+    <div className="h-full w-full rounded-[inherit] border border-white/[0.12] bg-[var(--deal-bg,#070709)] text-[var(--deal-ink,#ffffff)] [container-type:size]">
+      <div className="flex h-full flex-col justify-between p-[6.5cqw]">
+        <span className="text-[8.5cqw] leading-none font-medium tracking-[-0.035em]">
+          {c.title}
+        </span>
+        <span className="max-w-[78%] text-[3.9cqw] leading-[1.36] text-[var(--deal-mute,#a1a1aa)]">
+          {c.line}
+        </span>
+      </div>
+    </div>
+  ),
+}));
 
 const FAQ_ITEMS = [
   {
@@ -190,42 +197,6 @@ const TARGET_SPEED_SERIES: Record<string, { data: number[]; labels: string[]; va
   },
 };
 
-interface WorkflowCardProps {
-  index: 0 | 1 | 2;
-  revealRow?: boolean;
-  children: ReactNode;
-}
-
-function WorkflowCard({ index, revealRow, children }: WorkflowCardProps) {
-  const reduced = useReducedMotion();
-  const desktop = revealRow !== undefined;
-  const settled = { opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 };
-
-  return (
-    <motion.article
-      initial={reduced ? false : {
-        opacity: 0,
-        y: desktop ? 64 : 30,
-        rotateX: 12,
-        rotateY: (1 - index) * 7,
-        scale: 0.97,
-      }}
-      style={{ transformPerspective: 950 }}
-      animate={reduced || revealRow ? settled : undefined}
-      whileInView={desktop || reduced ? undefined : settled}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{
-        duration: reduced ? 0 : desktop ? 0.68 : 0.55,
-        delay: desktop && !reduced ? index * 0.18 : 0,
-        ease: [0.22, 0.8, 0.22, 1],
-      }}
-      className="liquid-glass glass-panel flex h-full flex-col justify-between overflow-hidden rounded-[1.375rem] pb-5"
-    >
-      {children}
-    </motion.article>
-  );
-}
-
 export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) {
   const prefersReducedMotion = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
@@ -248,10 +219,6 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
   const [selectedFolderFile, setSelectedFolderFile] = useState<string | null>(null);
   const [enquiryPeriod, setEnquiryPeriod] = useState<string>("Monthly");
   const [speedPeriod, setSpeedPeriod] = useState<string>("Monthly");
-  // A shared trigger keeps the desktop sequence independent of scroll speed.
-  const workflowRow = useRef<HTMLDivElement>(null);
-  const rowVisible = useInView(workflowRow, { once: true, amount: 0.08 });
-  const [wideWorkflow, setWideWorkflow] = useState(() => window.innerWidth >= 900);
   const folderSlot = useRef<HTMLDivElement>(null);
   const [folderWidth, setFolderWidth] = useState(280);
 
@@ -259,7 +226,8 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
     const slot = folderSlot.current;
     if (!slot) return;
     const observer = new ResizeObserver(([entry]) => {
-      setFolderWidth(Math.min(336, Math.floor(entry.contentRect.width)));
+      const nextWidth = Math.floor(entry.contentRect.width);
+      if (nextWidth > 0) setFolderWidth(Math.min(336, nextWidth));
     });
     observer.observe(slot);
     return () => observer.disconnect();
@@ -290,7 +258,6 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
 
   useEffect(() => {
     function updateWidth() {
-      setWideWorkflow(window.innerWidth >= 900);
       if (window.innerWidth < 420) {
         setPeakWidth(276);
       } else if (window.innerWidth < 768) {
@@ -355,6 +322,13 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             </button>
             <button
               type="button"
+              onClick={() => scrollToSection("voice")}
+              className="transition hover:text-white"
+            >
+              Voice
+            </button>
+            <button
+              type="button"
               onClick={() => scrollToSection("folders")}
               className="transition hover:text-white"
             >
@@ -366,6 +340,13 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
               className="transition hover:text-white"
             >
               How It Works
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("security")}
+              className="transition hover:text-white"
+            >
+              Roles
             </button>
             <button
               type="button"
@@ -421,6 +402,13 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
               </button>
               <button
                 type="button"
+                onClick={() => scrollToSection("voice")}
+                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+              >
+                Voice
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToSection("folders")}
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
@@ -432,6 +420,13 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
                 className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
               >
                 How It Works
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("security")}
+                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+              >
+                Roles
               </button>
               <button
                 type="button"
@@ -611,117 +606,83 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
         />
       </section>
 
+      <VoiceIntakeSection />
+
       {/* Section 3: Interactive Glassmorphism Folder Cards */}
-      <section
-        id="folders"
-        className="relative mx-auto max-w-7xl scroll-mt-16 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-40 flex justify-center">
-          <ParallaxOffset from={-45} to={45}>
-            <div
-              aria-hidden="true"
-              className="h-80 w-[760px] max-w-full rounded-full bg-white/[0.025] blur-3xl"
-            />
-          </ParallaxOffset>
-        </div>
-
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: "some" }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto flex max-w-2xl flex-col items-center text-center"
-        >
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Every Document, Neatly Filed
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
-            Hover over a folder to preview it or tap to open it.
-          </p>
-        </motion.div>
-
-        <div className="relative mt-20 grid grid-cols-1 items-end justify-items-center gap-x-5 gap-y-16 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4">
-          <div ref={folderSlot} className="grid w-full min-w-0 justify-items-center">
-            <ParallaxOffset from={26} to={-18}>
-              <GlassFolder
-                label="Buyer Enquiries"
-                tone="dark"
-                art="obsidian"
-                seed={3}
-                width={folderWidth}
-                appearDelay={0}
-                files={ENQUIRY_FOLDER_FILES}
-                onAdd={(existing) => ({
-                  name: `New Buyer RFQ #${existing.length + 1}`,
-                  meta: "Just received",
-                  art: "glacier",
-                })}
-                onFileSelect={(file) =>
-                  setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Enquiry"}). Sign in to open in Inbox.`)
-                }
-              />
-            </ParallaxOffset>
-          </div>
-
-          <ParallaxOffset from={26} to={-18}>
-            <GlassFolder
-              label="Draft Quotes"
-              tone="dark"
-              art="aurora"
-              seed={7}
-              width={folderWidth}
-              action="more"
-              labelPlacement="top-left"
-              appearDelay={140}
-              files={QUOTE_FOLDER_FILES}
-              menu={[
-                { label: "Check Stock & Rates", onSelect: onSignInClick },
-                { label: "Send for Approval", onSelect: onSignInClick },
-                { label: "Open Workspace", onSelect: onSignInClick },
-              ]}
-              onFileSelect={(file) =>
-                setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Draft"}). Sign in to approve or download PDF.`)
-              }
-            />
-          </ParallaxOffset>
-
-          <ParallaxOffset from={26} to={-18}>
-            <GlassFolder
-              label="Catalog & Policies"
-              meta="Verified Sources"
-              tone="dark"
-              art="glacier"
-              seed={11}
-              width={folderWidth}
-              action="none"
-              labelPlacement="top-right"
-              appearDelay={260}
-              files={CATALOG_FOLDER_FILES}
-              onFileSelect={(file) =>
-                setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Source"}). Sign in to search policies.`)
-              }
-            />
-          </ParallaxOffset>
-
-          <ParallaxOffset from={26} to={-18}>
-            <GlassFolder
-              label="Follow-ups"
-              tone="dark"
-              art={midnightArt}
-              seed={17}
-              width={folderWidth}
-              action="none"
-              appearDelay={380}
-              files={FOLLOW_UP_FOLDER_FILES}
-              onFileSelect={(file) =>
-                setSelectedFolderFile(`Selected "${file.name}". Sign in to review follow-ups.`)
-              }
-            />
-          </ParallaxOffset>
-        </div>
-
-        <div className="mt-10 text-center empty:hidden">
-          {selectedFolderFile ? (
+      <FolderArcSection
+        firstSlotRef={folderSlot}
+        items={[
+          <GlassFolder
+            key="enquiries"
+            label="Buyer Enquiries"
+            tone="dark"
+            art="obsidian"
+            seed={3}
+            width={folderWidth}
+            appear={false}
+            files={ENQUIRY_FOLDER_FILES}
+            onAdd={(existing) => ({
+              name: `New Buyer RFQ #${existing.length + 1}`,
+              meta: "Just received",
+              art: "glacier",
+            })}
+            onFileSelect={(file) =>
+              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Enquiry"}). Sign in to open in Inbox.`)
+            }
+          />,
+          <GlassFolder
+            key="quotes"
+            label="Draft Quotes"
+            tone="dark"
+            art="aurora"
+            seed={7}
+            width={folderWidth}
+            action="more"
+            labelPlacement="top-left"
+            appear={false}
+            files={QUOTE_FOLDER_FILES}
+            menu={[
+              { label: "Check Stock & Rates", onSelect: onSignInClick },
+              { label: "Send for Approval", onSelect: onSignInClick },
+              { label: "Open Workspace", onSelect: onSignInClick },
+            ]}
+            onFileSelect={(file) =>
+              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Draft"}). Sign in to approve or download PDF.`)
+            }
+          />,
+          <GlassFolder
+            key="catalog"
+            label="Catalog & Policies"
+            meta="Verified Sources"
+            tone="dark"
+            art="glacier"
+            seed={11}
+            width={folderWidth}
+            action="none"
+            labelPlacement="top-right"
+            appear={false}
+            files={CATALOG_FOLDER_FILES}
+            onFileSelect={(file) =>
+              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Source"}). Sign in to search policies.`)
+            }
+          />,
+          <GlassFolder
+            key="followups"
+            label="Follow-ups"
+            tone="dark"
+            art={midnightArt}
+            seed={17}
+            width={folderWidth}
+            action="none"
+            appear={false}
+            files={FOLLOW_UP_FOLDER_FILES}
+            onFileSelect={(file) =>
+              setSelectedFolderFile(`Selected "${file.name}". Sign in to review follow-ups.`)
+            }
+          />,
+        ]}
+        footer={
+          selectedFolderFile ? (
             <button
               type="button"
               onClick={onSignInClick}
@@ -729,211 +690,113 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             >
               {selectedFolderFile}
             </button>
-          ) : null}
-        </div>
-      </section>
+          ) : null
+        }
+      />
 
-      <section
-        id="how-it-works"
-        className="relative isolate mx-auto max-w-7xl scroll-mt-16 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
-      >
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: "some" }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto flex max-w-2xl flex-col items-center text-center"
+      <div id="how-it-works" className="scroll-mt-16 bg-black">
+        <CardDeal
+          cards={HOW_IT_WORKS_DEAL_CARDS}
+          columns={2}
+          aspect={0.56}
+          radius={24}
+          length={3.2}
+          tint="#222226"
+          tintInk="#ffffff"
+          shade="#000000"
+          curl={95}
+          headroom={0.14}
+          footroom={0.18}
+          className="bg-black text-white"
         >
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            How it works
-          </h2>
-          <p className="mt-5 max-w-xl text-base leading-7 text-zinc-300">
-            Connect your inbox and catalog once. When a buyer sends a request,
-            QuoteKnit brings the details together, checks stock and pricing,
-            and prepares a draft. Your team decides what goes out.
-          </p>
-        </motion.div>
-
-        <div ref={workflowRow} className="mx-auto mt-10 grid max-w-md gap-5 min-[900px]:max-w-none min-[900px]:grid-cols-3">
-          <ParallaxOffset from={24} to={-12} className="h-full">
-            <WorkflowCard index={0} revealRow={wideWorkflow ? rowVisible : undefined}>
-              <div className="p-7">
-                <h3 className="text-2xl font-semibold tracking-tight text-white">
-                  Receive
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
-                  Follow the request across channels in one conversation.
-                </p>
-              </div>
-              <div className="relative border-t border-white/[0.07]">
-                {INCOMING_MESSAGES.map((msg) => {
-                  const Icon = msg.Icon;
-                  return (
-                    <div
-                      key={msg.sender}
-                      className="flex items-start gap-3 border-b border-white/[0.06] px-6 py-4 last:border-b-0"
-                    >
-                      <Icon className="mt-0.5 size-5 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-medium text-zinc-100">
-                            {msg.sender}
-                          </span>
-                          <span className="shrink-0 text-[11px] text-zinc-300">
-                            {msg.time}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 leading-5 text-xs text-zinc-300">
-                          {msg.text}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </WorkflowCard>
-          </ParallaxOffset>
-
-          <ParallaxOffset from={42} to={-21} className="h-full">
-            <WorkflowCard index={1} revealRow={wideWorkflow ? rowVisible : undefined}>
-              <div className="p-7">
-                <h3 className="text-2xl font-semibold tracking-tight text-white">
-                  Draft
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
-                  Review the sizes, fabric and delivery date against the original request.
-                </p>
-              </div>
-              <div className="border-t border-white/[0.07]">
-                {DRAFT_SPEC_ROWS.map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex items-center justify-between border-b border-white/[0.06] px-6 py-3 text-xs last:border-b-0"
-                  >
-                    <span className="text-zinc-300">{row.label}</span>
-                    <span className="font-medium text-zinc-100">{row.value}</span>
-                  </div>
-                ))}
-              </div>
-            </WorkflowCard>
-          </ParallaxOffset>
-
-          <ParallaxOffset from={30} to={-15} className="h-full">
-            <WorkflowCard index={2} revealRow={wideWorkflow ? rowVisible : undefined}>
-              <div className="p-7">
-                <h3 className="text-2xl font-semibold tracking-tight text-white">
-                  Approve
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
-                  Check the rates and available quantities before approving the quote.
-                </p>
-              </div>
-              <div className="border-t border-white/[0.07] bg-white/[0.015]">
-                <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-3 text-xs">
-                  <span className="text-zinc-300">200 × Size M</span>
-                  <span className="text-zinc-200">$840.00</span>
-                </div>
-                <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-3 text-xs">
-                  <span className="text-zinc-300">300 × Size L</span>
-                  <span className="text-zinc-200">$1,260.00</span>
-                </div>
-                <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-3.5">
-                  <span className="text-xs text-zinc-300">Total</span>
-                  <span className="text-base font-semibold text-white">
-                    USD 2,100.00
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-6 py-4 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-zinc-300">
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>Ready for approval</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>In Stock</span>
-                  </span>
-                </div>
-              </div>
-            </WorkflowCard>
-          </ParallaxOffset>
-        </div>
-      </section>
+          <div className="absolute inset-0 bg-black" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: "calc(0.08 + var(--form) * 0.55)",
+              maskImage:
+                "linear-gradient(to bottom, transparent 0%, black 16%, black 64%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, transparent 0%, black 16%, black 64%, transparent 100%)",
+            }}
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(48%_44%_at_50%_46%,rgba(255,255,255,0.11)_0%,rgba(161,161,170,0.05)_34%,transparent_72%)]" />
+          </div>
+          {/* Soft top & bottom dissolves so zero seam shows against neighboring pitch-black sections */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[14svh] bg-gradient-to-b from-black to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[24svh] bg-gradient-to-t from-black via-black/75 to-transparent"
+          />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center">
+            <h2
+              className="text-[clamp(2.4rem,6vw,4.5rem)] leading-[1.02] font-medium tracking-[-0.035em] text-balance"
+              style={{
+                opacity: "clamp(0, 1 - (var(--p) - 0.01) * 10, 1)",
+                translate: "0 calc(clamp(0, var(--p) - 0.01, 0.12) * -55svh)",
+                filter: "blur(calc(clamp(0, var(--p) - 0.01, 0.12) * 55px))",
+              }}
+            >
+              <span className="block text-white">How it works.</span>
+              <span className="block text-zinc-500">Scroll to deal the steps.</span>
+            </h2>
+          </div>
+        </CardDeal>
+      </div>
 
       <EnquiryPreview />
 
       {/* Section 5: Interactive Peak Chart Cards */}
-      <section className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: "some" }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto flex max-w-2xl flex-col items-center text-center"
-        >
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            See What Moves Your Sales Desk
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
-            Switch periods or hover either curve to inspect illustrative buyer demand and target turnaround goals.
-          </p>
-        </motion.div>
+      {(() => {
+        const enquirySeries = SAMPLE_ENQUIRY_SERIES[enquiryPeriod];
+        const speedSeries = TARGET_SPEED_SERIES[speedPeriod];
+        return (
+          <SalesDeskShowcase
+            leftCard={
+              <PeakChart
+                width={peakWidth}
+                palette="obsidian"
+                data={enquirySeries.data}
+                labels={enquirySeries.labels}
+                value={enquirySeries.value}
+                valueSuffix=""
+                title="Enquiry Volume"
+                description="WhatsApp, Gmail, and chat requests."
+                updatedText="Sample data"
+                trend="none"
+                period={enquiryPeriod}
+                onPeriodChange={setEnquiryPeriod}
+                formatValue={(v) => `${Math.round(v)}`}
+              />
+            }
+            rightCard={
+              <PeakChart
+                width={peakWidth}
+                palette="graphite"
+                data={speedSeries.data}
+                labels={speedSeries.labels}
+                value={speedSeries.value}
+                valueSuffix="%"
+                title="Time Saved Goal"
+                description="Less manual sorting per quote."
+                updatedText="Target (pending pilot)"
+                trend="none"
+                period={speedPeriod}
+                onPeriodChange={setSpeedPeriod}
+                formatValue={(v) => `${Math.round(v)}%`}
+              />
+            }
+          />
+        );
+      })()}
 
-        <div className="relative mt-12 flex flex-col items-center justify-center gap-12 lg:flex-row lg:gap-14">
-          {(() => {
-            const enquirySeries = SAMPLE_ENQUIRY_SERIES[enquiryPeriod];
-            const enquiryAvg = Math.round(
-              enquirySeries.data.reduce((sum, n) => sum + n, 0) / enquirySeries.data.length,
-            );
-            const speedSeries = TARGET_SPEED_SERIES[speedPeriod];
-            return (
-              <>
-                <ParallaxOffset from={24} to={-18}>
-                  <PeakChart
-                    width={peakWidth}
-                    palette="iris"
-                    data={enquirySeries.data}
-                    labels={enquirySeries.labels}
-                    value={enquirySeries.value}
-                    valueSuffix=""
-                    title="Sample Enquiry Volume"
-                    badgeText="Peak volume"
-                    description="Combined WhatsApp, Gmail, and web chat buyer requests tracked in one queue."
-                    updatedText="Sample preview"
-                    period={enquiryPeriod}
-                    onPeriodChange={setEnquiryPeriod}
-                    formatValue={(v) => `${Math.round(v)}`}
-                    stats={[
-                      { label: "Period average", value: `${enquiryAvg} enquiries` },
-                      { label: "Data source", value: "Sample data" },
-                    ]}
-                  />
-                </ParallaxOffset>
-                <ParallaxOffset from={24} to={-18}>
-                  <PeakChart
-                    width={peakWidth}
-                    palette="amber"
-                    data={speedSeries.data}
-                    labels={speedSeries.labels}
-                    value={speedSeries.value}
-                    valueSuffix="%"
-                    title="Time Saved Goal"
-                    badgeText="Target"
-                    description="Planned reduction in manual spec sorting and spreadsheet lookups per quote."
-                    updatedText="Target benchmark"
-                    period={speedPeriod}
-                    onPeriodChange={setSpeedPeriod}
-                    formatValue={(v) => `${Math.round(v)}%`}
-                    stats={[
-                      { label: "Baseline", value: "Manual sheets" },
-                      { label: "Measurement", value: "Pending pilot" },
-                    ]}
-                  />
-                </ParallaxOffset>
-              </>
-            );
-          })()}
-        </div>
-      </section>
+      <RolesGuardrailsSection />
+
+      <DeploymentModesSection onSignInClick={onSignInClick} />
 
       {/* Section 6: FAQ */}
       <section
