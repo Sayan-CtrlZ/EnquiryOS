@@ -34,7 +34,9 @@ import { CatalogDrawer } from "./components/CatalogDrawer";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { ExtractedFieldsForm } from "./components/ExtractedFieldsForm";
 import { AuthPage, type AuthMode } from "./components/AuthPage";
+import { ComingSoonPage } from "./components/ComingSoonPage";
 import { LandingPage } from "./components/landing/LandingPage";
+import { COMING_SOON_MODE } from "./config/launch";
 import { GovernanceWorkspace } from "./components/GovernanceWorkspace";
 import { IntentRoutingWorkspace } from "./components/IntentRoutingWorkspace";
 import { PilotWorkspace } from "./components/PilotWorkspace";
@@ -114,10 +116,18 @@ function getViewFromPathname(pathname: string): ActiveWorkspaceView | null {
   return null;
 }
 
+function isComingSoonPath(path: string): boolean {
+  if (!COMING_SOON_MODE) return false;
+  const p = path.replace(/\/+$/, "").toLowerCase();
+  return p === "/coming-soon" || getViewFromPathname(p) !== null;
+}
+
 function authModeForPath(path: string): AuthMode | null {
   const p = path.replace(/\/+$/, "").toLowerCase();
   if (p === "/signup") return "signup";
-  return p === "/login" || p === "/signin" || getViewFromPathname(p) !== null ? "login" : null;
+  if (p === "/login" || p === "/signin") return "login";
+  if (!COMING_SOON_MODE && getViewFromPathname(p) !== null) return "login";
+  return null;
 }
 
 export function App() {
@@ -136,9 +146,12 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthMode | null>(() =>
     authModeForPath(window.location.pathname),
   );
+  const [showComingSoon, setShowComingSoon] = useState<boolean>(() =>
+    isComingSoonPath(window.location.pathname),
+  );
 
   const [session, setSession] = useState<AuthSessionResponse | null>(null);
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(!COMING_SOON_MODE);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
@@ -232,18 +245,32 @@ export function App() {
   useEffect(() => {
     function handlePopState() {
       const path = window.location.pathname;
+      const comingSoonRoute = isComingSoonPath(path);
       const mode = authModeForPath(path);
+      setShowComingSoon(comingSoonRoute);
       setAuthMode(mode);
       setAuthError(null);
       const view = getViewFromPathname(path);
-      if (view || !mode) setActiveView(view ?? "overview");
+      if (view || (!mode && !comingSoonRoute)) setActiveView(view ?? "overview");
       setMobileMenuOpen(false);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  const navigateComingSoon = useCallback(() => {
+    setShowComingSoon(true);
+    setAuthMode(null);
+    setAuthError(null);
+    setMobileMenuOpen(false);
+    if (window.location.pathname !== "/coming-soon") {
+      window.history.pushState({}, "", "/coming-soon");
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
   const navigatePublic = useCallback((mode: AuthMode | null, section?: string) => {
+    setShowComingSoon(false);
     setAuthMode(mode);
     setAuthError(null);
     const path = mode ? `/${mode}` : "/";
@@ -266,6 +293,10 @@ export function App() {
   }, [mobileMenuOpen]);
 
   useEffect(() => {
+    if (COMING_SOON_MODE) {
+      setIsAuthChecking(false);
+      return;
+    }
     let active = true;
     async function loadInitialData() {
       try {
@@ -333,6 +364,10 @@ export function App() {
   }, []);
 
   async function handleSignIn(email: string, password: string) {
+    if (COMING_SOON_MODE) {
+      navigateComingSoon();
+      return;
+    }
     setIsSigningIn(true);
     setAuthError(null);
     try {
@@ -583,20 +618,29 @@ export function App() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
-      {!session && !authMode ? (
+      {COMING_SOON_MODE && (showComingSoon || session !== null) ? (
+        <ComingSoonPage
+          onNavigateHome={(section) => navigatePublic(null, section)}
+        />
+      ) : !session && !authMode ? (
         <LandingPage
+          comingSoon={COMING_SOON_MODE}
           onSignInClick={() => navigatePublic("login")}
-          onSignUpClick={() => navigatePublic("signup")}
+          onSignUpClick={() =>
+            COMING_SOON_MODE ? navigateComingSoon() : navigatePublic("signup")
+          }
+          onComingSoonClick={navigateComingSoon}
         />
       ) : !session ? (
         <AuthPage
           mode={authMode ?? "login"}
-          checking={isAuthChecking}
+          checking={COMING_SOON_MODE ? false : isAuthChecking}
           pending={isSigningIn}
           error={authError}
           onNavigate={navigatePublic}
           onSignIn={handleSignIn}
           onClearError={() => setAuthError(null)}
+          onComingSoon={COMING_SOON_MODE ? navigateComingSoon : undefined}
         />
       ) : (
         <>

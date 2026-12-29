@@ -23,13 +23,14 @@ interface AuthPageProps {
   onNavigate: (mode: AuthMode | null, section?: string) => void;
   onSignIn: (email: string, password: string) => Promise<void>;
   onClearError: () => void;
+  onComingSoon?: () => void;
 }
 
 const field = "h-12 w-full rounded-xl border border-white/15 bg-black/70 pl-11 pr-4 text-base text-white placeholder:text-zinc-600 transition focus:border-white/40 focus:outline-none focus:ring-2 focus:ring-white/10 sm:text-sm";
 const icon = "pointer-events-none absolute left-4 top-4 size-4 text-zinc-400";
 const primary = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-60";
 
-function AccessRequest() {
+function AccessRequest({ onComingSoon }: { onComingSoon?: () => void }) {
   const [request, setRequest] = useState("");
   const [status, setStatus] = useState("");
 
@@ -70,6 +71,10 @@ function AccessRequest() {
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (onComingSoon) {
+          onComingSoon();
+          return;
+        }
         const data = new FormData(event.currentTarget);
         setRequest(`Hi, I’m ${data.get("name")}. Could you add me to your QuoteKnit workspace using ${data.get("email")}? Thank you.`);
       }}
@@ -197,7 +202,7 @@ export function AuthPage(props: AuthPageProps) {
           </div>
           {checking ? (
             <div role="status" className="grid justify-items-center gap-4 py-6 text-sm text-zinc-400"><LumaSpin />Checking your session…</div>
-          ) : signup ? <AccessRequest /> : <SignInForm {...props} />}
+          ) : signup ? <AccessRequest onComingSoon={props.onComingSoon} /> : <SignInForm {...props} />}
         </section>
         <button type="button" onClick={() => onNavigate(null)} className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white">
           <ArrowLeft size={15} /> Back to home

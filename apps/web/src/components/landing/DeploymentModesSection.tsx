@@ -12,6 +12,8 @@ import { ArrowUpRight } from "lucide-react";
 
 interface DeploymentModesSectionProps {
   onSignInClick: () => void;
+  comingSoon?: boolean;
+  onComingSoonClick?: () => void;
 }
 
 type BillingCycle = "monthly" | "annual";
@@ -106,7 +108,8 @@ interface PricingCardBodyProps {
   option: DeploymentOption;
   billing: BillingCycle;
   reducedMotion: boolean;
-  onSignInClick: () => void;
+  onActionClick: () => void;
+  comingSoon?: boolean;
   compact?: boolean;
 }
 
@@ -114,7 +117,8 @@ function PricingCardBody({
   option,
   billing,
   reducedMotion,
-  onSignInClick,
+  onActionClick,
+  comingSoon = false,
   compact = false,
 }: PricingCardBodyProps) {
   const price = billing === "annual" ? option.annualPrice : option.monthlyPrice;
@@ -230,14 +234,14 @@ function PricingCardBody({
       ) : (
         <button
           type="button"
-          onClick={onSignInClick}
+          onClick={onActionClick}
           className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition ${
             option.highlighted
               ? "bg-black text-white hover:bg-zinc-800"
               : "border border-white/15 bg-white/[0.05] text-white hover:border-white/30 hover:bg-white/[0.1]"
           }`}
         >
-          <span>{option.cta}</span>
+          <span>{comingSoon ? "Coming Soon" : option.cta}</span>
           <ArrowUpRight className="size-4" />
         </button>
       )}
@@ -355,7 +359,10 @@ function DeckCardSlot({
  */
 export function DeploymentModesSection({
   onSignInClick,
+  comingSoon = false,
+  onComingSoonClick,
 }: DeploymentModesSectionProps) {
+  const handleActionClick = comingSoon ? (onComingSoonClick ?? onSignInClick) : onSignInClick;
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [billing, setBilling] = useState<BillingCycle>("monthly");
   const trackRef = useRef<HTMLElement | null>(null);
@@ -461,7 +468,8 @@ export function DeploymentModesSection({
                   option={option}
                   billing={billing}
                   reducedMotion={prefersReducedMotion}
-                  onSignInClick={onSignInClick}
+                  onActionClick={handleActionClick}
+                  comingSoon={comingSoon}
                   compact
                 />
               </DeckCardSlot>
@@ -500,7 +508,8 @@ export function DeploymentModesSection({
                 option={option}
                 billing={billing}
                 reducedMotion={prefersReducedMotion}
-                onSignInClick={onSignInClick}
+                onActionClick={handleActionClick}
+                comingSoon={comingSoon}
               />
             </motion.div>
           ))}

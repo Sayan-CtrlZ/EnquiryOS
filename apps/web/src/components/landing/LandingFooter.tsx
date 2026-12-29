@@ -22,9 +22,14 @@ const resources = [
 interface LandingFooterProps {
   onSignIn: () => void;
   onNavigate: (id: string) => void;
+  comingSoon?: boolean;
 }
 
-export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
+export function LandingFooter({
+  onSignIn,
+  onNavigate,
+  comingSoon = false,
+}: LandingFooterProps) {
   return (
     <footer className="relative isolate overflow-hidden bg-black text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 grayscale [mask-image:linear-gradient(transparent,black_25%,black_68%,transparent)]">
@@ -45,7 +50,7 @@ export function LandingFooter({ onSignIn, onNavigate }: LandingFooterProps) {
             onClick={onSignIn}
             className="inline-flex items-center gap-5 liquid-glass rounded-full grayscale px-6 py-3.5 text-sm font-semibold transition-colors hover:bg-white/15"
           >
-            Sign in to workspace <ArrowUpRight aria-hidden="true" size={18} />
+            {comingSoon ? "Coming Soon" : "Sign in to workspace"} <ArrowUpRight aria-hidden="true" size={18} />
           </button>
         </div>
 

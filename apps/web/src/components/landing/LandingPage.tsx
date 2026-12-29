@@ -32,6 +32,8 @@ import { LandingFooter } from "./LandingFooter";
 interface LandingPageProps {
   onSignInClick: () => void;
   onSignUpClick: () => void;
+  comingSoon?: boolean;
+  onComingSoonClick?: () => void;
 }
 
 const channelDetails: Record<ChannelToolId, string> = {
@@ -197,7 +199,13 @@ const TARGET_SPEED_SERIES: Record<string, { data: number[]; labels: string[]; va
   },
 };
 
-export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) {
+export function LandingPage({
+  onSignInClick,
+  onSignUpClick,
+  comingSoon = false,
+  onComingSoonClick,
+}: LandingPageProps) {
+  const handleComingSoon = onComingSoonClick ?? onSignInClick;
   const prefersReducedMotion = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollYProgress: heroScrollProgress } = useScroll({
@@ -368,8 +376,8 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             <ShinyButton
               size="sm"
               className="px-3! py-2! text-xs! md:px-5! md:py-2.5! md:text-[13px]!"
-              label="Get Started"
-              onClick={onSignUpClick}
+              label={comingSoon ? "Coming Soon" : "Get Started"}
+              onClick={comingSoon ? handleComingSoon : onSignUpClick}
               fillColor="#000000"
               accentColor="#d4d4d8"
               accentSoftColor="#ffffff"
@@ -440,7 +448,7 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
                 onClick={onSignInClick}
                 className="mt-1 rounded-lg bg-white px-3 py-2 text-center text-sm font-semibold text-black"
               >
-                Sign In to Workspace
+                {comingSoon ? "Sign In" : "Sign In to Workspace"}
               </button>
             </div>
           </div>
@@ -523,8 +531,8 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
           >
             <ShinyButton
-              label="Sign In to Workspace"
-              onClick={onSignInClick}
+              label={comingSoon ? "Coming Soon" : "Sign In to Workspace"}
+              onClick={comingSoon ? handleComingSoon : onSignInClick}
               fillColor="#000000"
               accentColor="#e4e4e7"
               accentSoftColor="#ffffff"
@@ -627,7 +635,11 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
               art: "glacier",
             })}
             onFileSelect={(file) =>
-              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Enquiry"}). Sign in to open in Inbox.`)
+              setSelectedFolderFile(
+                comingSoon
+                  ? `Selected "${file.name}" (${file.meta ?? "Enquiry"}). Coming soon.`
+                  : `Selected "${file.name}" (${file.meta ?? "Enquiry"}). Sign in to open in Inbox.`,
+              )
             }
           />,
           <GlassFolder
@@ -642,12 +654,16 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             appear={false}
             files={QUOTE_FOLDER_FILES}
             menu={[
-              { label: "Check Stock & Rates", onSelect: onSignInClick },
-              { label: "Send for Approval", onSelect: onSignInClick },
-              { label: "Open Workspace", onSelect: onSignInClick },
+              { label: "Check Stock & Rates", onSelect: handleComingSoon },
+              { label: "Send for Approval", onSelect: handleComingSoon },
+              { label: "Open Workspace", onSelect: handleComingSoon },
             ]}
             onFileSelect={(file) =>
-              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Draft"}). Sign in to approve or download PDF.`)
+              setSelectedFolderFile(
+                comingSoon
+                  ? `Selected "${file.name}" (${file.meta ?? "Draft"}). Coming soon.`
+                  : `Selected "${file.name}" (${file.meta ?? "Draft"}). Sign in to approve or download PDF.`,
+              )
             }
           />,
           <GlassFolder
@@ -663,7 +679,11 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             appear={false}
             files={CATALOG_FOLDER_FILES}
             onFileSelect={(file) =>
-              setSelectedFolderFile(`Selected "${file.name}" (${file.meta ?? "Source"}). Sign in to search policies.`)
+              setSelectedFolderFile(
+                comingSoon
+                  ? `Selected "${file.name}" (${file.meta ?? "Source"}). Coming soon.`
+                  : `Selected "${file.name}" (${file.meta ?? "Source"}). Sign in to search policies.`,
+              )
             }
           />,
           <GlassFolder
@@ -677,7 +697,11 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
             appear={false}
             files={FOLLOW_UP_FOLDER_FILES}
             onFileSelect={(file) =>
-              setSelectedFolderFile(`Selected "${file.name}". Sign in to review follow-ups.`)
+              setSelectedFolderFile(
+                comingSoon
+                  ? `Selected "${file.name}". Coming soon.`
+                  : `Selected "${file.name}". Sign in to review follow-ups.`,
+              )
             }
           />,
         ]}
@@ -685,7 +709,7 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
           selectedFolderFile ? (
             <button
               type="button"
-              onClick={onSignInClick}
+              onClick={handleComingSoon}
               className="rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-xs text-zinc-200 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.1]"
             >
               {selectedFolderFile}
@@ -796,7 +820,11 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
 
       <RolesGuardrailsSection />
 
-      <DeploymentModesSection onSignInClick={onSignInClick} />
+      <DeploymentModesSection
+        onSignInClick={onSignInClick}
+        comingSoon={comingSoon}
+        onComingSoonClick={handleComingSoon}
+      />
 
       {/* Section 6: FAQ */}
       <section
@@ -823,7 +851,11 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
         </div>
       </section>
 
-      <LandingFooter onSignIn={onSignInClick} onNavigate={scrollToSection} />
+      <LandingFooter
+        onSignIn={handleComingSoon}
+        onNavigate={scrollToSection}
+        comingSoon={comingSoon}
+      />
     </div>
   );
 }
