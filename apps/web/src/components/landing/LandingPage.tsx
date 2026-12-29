@@ -266,10 +266,10 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
   }, []);
 
   const [peakWidth, setPeakWidth] = useState<number>(() => {
-    if (typeof window === "undefined") return 380;
+    if (typeof window === "undefined") return 392;
     if (window.innerWidth < 420) return 276;
     if (window.innerWidth < 768) return 330;
-    return 380;
+    return 392;
   });
 
   useEffect(() => {
@@ -296,7 +296,7 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
       } else if (window.innerWidth < 768) {
         setPeakWidth(330);
       } else {
-        setPeakWidth(380);
+        setPeakWidth(392);
       }
     }
     window.addEventListener("resize", updateWidth);
@@ -873,40 +873,65 @@ export function LandingPage({ onSignInClick, onSignUpClick }: LandingPageProps) 
           <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             See What Moves Your Sales Desk
           </h2>
+          <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
+            Switch periods or hover either curve to inspect illustrative buyer demand and target turnaround goals.
+          </p>
         </motion.div>
 
-        <div className="relative mt-12 flex flex-col items-center justify-center gap-12 lg:flex-row lg:gap-16">
-          <ParallaxOffset from={24} to={-18}>
-            <PeakChart
-              width={peakWidth}
-              data={SAMPLE_ENQUIRY_SERIES[enquiryPeriod].data}
-              labels={SAMPLE_ENQUIRY_SERIES[enquiryPeriod].labels}
-              value={SAMPLE_ENQUIRY_SERIES[enquiryPeriod].value}
-              valueSuffix=""
-              title="Sample Enquiry Volume"
-              caption="Buyer enquiries"
-              updatedText="Sample preview"
-              period={enquiryPeriod}
-              onPeriodChange={setEnquiryPeriod}
-              formatValue={(v) => `${Math.round(v)}`}
-            />
-          </ParallaxOffset>
-          <ParallaxOffset from={24} to={-18}>
-            <PeakChart
-              width={peakWidth}
-              accent="#2ec99a"
-              data={TARGET_SPEED_SERIES[speedPeriod].data}
-              labels={TARGET_SPEED_SERIES[speedPeriod].labels}
-              value={TARGET_SPEED_SERIES[speedPeriod].value}
-              valueSuffix="%"
-              title="Time Saved Goal"
-              caption="Faster quote turnaround"
-              updatedText="Target benchmark"
-              period={speedPeriod}
-              onPeriodChange={setSpeedPeriod}
-              formatValue={(v) => `${Math.round(v)}%`}
-            />
-          </ParallaxOffset>
+        <div className="relative mt-12 flex flex-col items-center justify-center gap-12 lg:flex-row lg:gap-14">
+          {(() => {
+            const enquirySeries = SAMPLE_ENQUIRY_SERIES[enquiryPeriod];
+            const enquiryAvg = Math.round(
+              enquirySeries.data.reduce((sum, n) => sum + n, 0) / enquirySeries.data.length,
+            );
+            const speedSeries = TARGET_SPEED_SERIES[speedPeriod];
+            return (
+              <>
+                <ParallaxOffset from={24} to={-18}>
+                  <PeakChart
+                    width={peakWidth}
+                    palette="iris"
+                    data={enquirySeries.data}
+                    labels={enquirySeries.labels}
+                    value={enquirySeries.value}
+                    valueSuffix=""
+                    title="Sample Enquiry Volume"
+                    badgeText="Peak volume"
+                    description="Combined WhatsApp, Gmail, and web chat buyer requests tracked in one queue."
+                    updatedText="Sample preview"
+                    period={enquiryPeriod}
+                    onPeriodChange={setEnquiryPeriod}
+                    formatValue={(v) => `${Math.round(v)}`}
+                    stats={[
+                      { label: "Period average", value: `${enquiryAvg} enquiries` },
+                      { label: "Data source", value: "Sample data" },
+                    ]}
+                  />
+                </ParallaxOffset>
+                <ParallaxOffset from={24} to={-18}>
+                  <PeakChart
+                    width={peakWidth}
+                    palette="amber"
+                    data={speedSeries.data}
+                    labels={speedSeries.labels}
+                    value={speedSeries.value}
+                    valueSuffix="%"
+                    title="Time Saved Goal"
+                    badgeText="Target"
+                    description="Planned reduction in manual spec sorting and spreadsheet lookups per quote."
+                    updatedText="Target benchmark"
+                    period={speedPeriod}
+                    onPeriodChange={setSpeedPeriod}
+                    formatValue={(v) => `${Math.round(v)}%`}
+                    stats={[
+                      { label: "Baseline", value: "Manual sheets" },
+                      { label: "Measurement", value: "Pending pilot" },
+                    ]}
+                  />
+                </ParallaxOffset>
+              </>
+            );
+          })()}
         </div>
       </section>
 

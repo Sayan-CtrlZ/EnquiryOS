@@ -1,56 +1,155 @@
 "use client";
 
-// Peak Chart by Louis Studios.
-// Adapted for QuoteKnit (shadcn/Tailwind/TypeScript).
+// Adapted and restyled for QuoteKnit from Peak Chart (shadcn/Tailwind/TypeScript).
 
 import * as React from "react";
 
-/* Card geometry, in card units (the card is 540 units wide, 696 tall). */
+/* Card geometry, in card units (540 units wide, 820 tall). */
 const CW = 540;
-const CH = 696;
-const CR = 56;
+const CH = 820;
+const CR = 40;
 const HN = CH / CW;
 const RN = CR / CW;
-const BX = 0.32 * CW;
-const BY = 0.16 * CW;
+const BX = 0.28 * CW;
+const BY = 0.14 * CW;
 
-const FIELD_FILL = "#1678ff";
-const FIELD_SHADES = [
-  { shape: [0.4748, 0.8152, 0.7509, 0.8801, 0.7026], color: "#000000", opacity: 1.0 },
-  { shape: [0.3741, 0.2723, 0.7371, 0.3009, 0.1168], color: "#020000", opacity: 1.0 },
-  { shape: [0.7846, 0.0251, 0.3833, 0.1301, -0.5566], color: "#2e85ff", opacity: 0.4756 },
-  { shape: [0.6206, -0.2018, 0.1282, 0.5909, 0.2754], color: "#3584ff", opacity: 0.3146 },
-  { shape: [0.6, 1.2391, 0.827, 0.2111, -1.6357], color: "#000d1e", opacity: 1.0 },
-  { shape: [0.0964, 0.5388, 1000.0, 0.1285, 0.5421], color: "#000005", opacity: 0.2298 },
-];
-const FIELD_RIMS = [
-  { shape: [0.1207, -0.0365, 0.0492], color: "#2667ff", opacity: 1.0 },
-  { shape: [0.0667, -0.0166, 0.0176], color: "#467dff", opacity: 1.0 },
-  { shape: [0.037, -0.0134, 0.0154], color: "#c2ffff", opacity: 0.8091 },
-];
-const HALO = { cx: 0.4996, cy: 0.6438, sx: 0.2498, sy: 0.2433, opacity: 0.845, color: "#0e50ff" };
-const BREATH_GAIN = 0.42;
-const GRAIN = 1.7;
-const BACKDROP = "#08101a";
+export type PeakChartPalette = "iris" | "amber";
+
+interface ShadeSpec {
+  shape: [number, number, number, number, number];
+  color: string;
+  opacity: number;
+}
+
+interface RimSpec {
+  shape: [number, number, number];
+  color: string;
+  opacity: number;
+}
+
+interface PaletteConfig {
+  fieldFill: string;
+  shades: ShadeSpec[];
+  rims: RimSpec[];
+  halo: { cx: number; cy: number; sx: number; sy: number; opacity: number; color: string };
+  lineColor: string;
+  gridColor: string;
+  gridAlpha: number;
+  dotTop: string;
+  dotMid: string;
+  dotBottom: string;
+  dotGlow: string;
+  pulseColor: string;
+  guideColor: string;
+  surfaceBg: string;
+  surfaceBorder: string;
+  pillBg: string;
+  pillText: string;
+  accentText: string;
+  accentDot: string;
+  badgeBg: string;
+  badgeBorder: string;
+  badgeText: string;
+  mutedText: string;
+  subtleBorder: string;
+}
+
+const PALETTES: Record<PeakChartPalette, PaletteConfig> = {
+  iris: {
+    fieldFill: "#3a2e8c",
+    shades: [
+      { shape: [0.46, 0.15, 0.92, 0.34, 0.08], color: "#06060b", opacity: 0.98 },
+      { shape: [0.68, 0.22, 0.72, 0.32, -0.22], color: "#080710", opacity: 0.9 },
+      { shape: [0.48, 0.62, 0.56, 0.28, -0.25], color: "#705cf2", opacity: 0.56 },
+      { shape: [0.82, 0.78, 0.42, 0.25, 0.35], color: "#9280ff", opacity: 0.32 },
+      { shape: [0.5, 1.48, 1.05, 0.44, 0.0], color: "#080612", opacity: 0.92 },
+      { shape: [0.05, 0.62, 0.22, 0.92, 0.0], color: "#040308", opacity: 0.42 },
+    ],
+    rims: [
+      { shape: [0.115, -0.035, 0.048], color: "#5d4ae0", opacity: 0.88 },
+      { shape: [0.062, -0.015, 0.018], color: "#9282ff", opacity: 0.8 },
+      { shape: [0.034, -0.012, 0.015], color: "#e3ddff", opacity: 0.62 },
+    ],
+    halo: { cx: 0.5, cy: 0.62, sx: 0.26, sy: 0.26, opacity: 0.52, color: "#4e3cc7" },
+    lineColor: "#beb6ff",
+    gridColor: "#9789f5",
+    gridAlpha: 0.17,
+    dotTop: "#7c6af7",
+    dotMid: "#bfb8ff",
+    dotBottom: "#f3f0ff",
+    dotGlow: "#7d6cf5",
+    pulseColor: "#bcb3ff",
+    guideColor: "rgba(190,182,255,0.28)",
+    surfaceBg: "rgba(16,13,34,0.82)",
+    surfaceBorder: "rgba(190,182,255,0.2)",
+    pillBg: "rgba(255,255,255,0.09)",
+    pillText: "#ded9ff",
+    accentText: "#c7beff",
+    accentDot: "#a596ff",
+    badgeBg: "rgba(124,106,247,0.18)",
+    badgeBorder: "rgba(182,171,255,0.34)",
+    badgeText: "#e6e2ff",
+    mutedText: "#b8b4cc",
+    subtleBorder: "rgba(255,255,255,0.11)",
+  },
+  amber: {
+    fieldFill: "#8a4b15",
+    shades: [
+      { shape: [0.46, 0.15, 0.92, 0.34, 0.08], color: "#090705", opacity: 0.98 },
+      { shape: [0.68, 0.22, 0.72, 0.32, -0.22], color: "#0c0805", opacity: 0.9 },
+      { shape: [0.48, 0.62, 0.56, 0.28, -0.25], color: "#dd852d", opacity: 0.54 },
+      { shape: [0.82, 0.78, 0.42, 0.25, 0.35], color: "#f2aa52", opacity: 0.3 },
+      { shape: [0.5, 1.48, 1.05, 0.44, 0.0], color: "#120903", opacity: 0.92 },
+      { shape: [0.05, 0.62, 0.22, 0.92, 0.0], color: "#060402", opacity: 0.42 },
+    ],
+    rims: [
+      { shape: [0.115, -0.035, 0.048], color: "#c97422", opacity: 0.88 },
+      { shape: [0.062, -0.015, 0.018], color: "#efa24d", opacity: 0.8 },
+      { shape: [0.034, -0.012, 0.015], color: "#ffebd1", opacity: 0.62 },
+    ],
+    halo: { cx: 0.5, cy: 0.62, sx: 0.26, sy: 0.26, opacity: 0.48, color: "#bd661a" },
+    lineColor: "#f7c78d",
+    gridColor: "#e8a156",
+    gridAlpha: 0.17,
+    dotTop: "#de862b",
+    dotMid: "#f7cb92",
+    dotBottom: "#fff4e4",
+    dotGlow: "#e38c30",
+    pulseColor: "#f7ca90",
+    guideColor: "rgba(247,199,141,0.28)",
+    surfaceBg: "rgba(31,19,10,0.82)",
+    surfaceBorder: "rgba(247,199,141,0.22)",
+    pillBg: "rgba(255,255,255,0.09)",
+    pillText: "#ffebd2",
+    accentText: "#f6c993",
+    accentDot: "#f0a54c",
+    badgeBg: "rgba(222,134,43,0.18)",
+    badgeBorder: "rgba(247,199,141,0.34)",
+    badgeText: "#ffefd9",
+    mutedText: "#cfc0b0",
+    subtleBorder: "rgba(255,255,255,0.11)",
+  },
+};
+
+const BREATH_GAIN = 0.36;
+const GRAIN = 1.6;
+const BACKDROP = "#060608";
 
 /* Plot frame and marks. */
-const PLOT_X0 = 20.29;
-const PLOT_X1 = 503.69;
-const PLOT_TOP = 158.49;
-const PLOT_BOTTOM = 385.28;
-const LINE_W = 7.1;
-const LINE_COLOR = "#6496e2";
-const LINE_FALLOFF = 108;
-const LINE_POWER = 1.44;
-const LINE_CENTER = 12;
-const DOT_R = 13;
-const DOT_DX = 8;
-const DOT_DY = 2.6;
-const GRID_DX = 40.64;
-const GRID_DY = 40.07;
-const GRID_Y0 = 468.7;
-const GRID_COLOR = "#5a87e1";
-const GRID_ALPHA = 0.23;
+const PLOT_X0 = 36;
+const PLOT_X1 = 504;
+const PLOT_TOP = 148;
+const PLOT_BOTTOM = 358;
+const LINE_W = 6.2;
+const LINE_FALLOFF = 128;
+const LINE_POWER = 1.4;
+const LINE_CENTER = 10;
+const DOT_R = 11.5;
+const DOT_DX = 4;
+const DOT_DY = 1.5;
+const GRID_DX = 42;
+const GRID_DY = 38;
+const GRID_Y0 = 178;
 
 /* Timeline (seconds). */
 const T_GRID = 0.5;
@@ -62,13 +161,6 @@ const T_ARROW = 0.95;
 const T_REST = 1.45;
 const T_BREATH = 4.6;
 const T_MORPH = 0.75;
-
-const BASE_ACCENT = "#4f8ef7";
-const DOT_TOP = "#2680ff";
-const DOT_MID = "#75aafa";
-const DOT_BOTTOM = "#d0e4fd";
-const DOT_GLOW = "#287dff";
-const PULSE_COLOR = "#78afff";
 
 const MONTH_DATA = [
   60, 75, 91, 110, 120, 122, 116, 106, 96, 89, 88, 95, 112, 150, 339,
@@ -89,6 +181,11 @@ const SERIES: Record<string, { data: number[]; labels: string[] }> = {
   },
 };
 
+export interface PeakChartStat {
+  label: string;
+  value: string;
+}
+
 export interface PeakChartProps {
   data?: number[];
   labels?: string[];
@@ -96,14 +193,17 @@ export interface PeakChartProps {
   valueSuffix?: string;
   decimals?: number;
   title?: string;
+  description?: string;
   caption?: string;
+  badgeText?: string;
+  stats?: PeakChartStat[];
   updatedText?: string;
   trend?: "up" | "down" | "none";
   periods?: string[];
   period?: string;
   defaultPeriod?: string;
   onPeriodChange?: (period: string) => void;
-  accent?: string;
+  palette?: PeakChartPalette;
   width?: number;
   loop?: number;
   backdrop?: boolean;
@@ -174,19 +274,6 @@ function rgbOf(color: string): [number, number, number] {
 
 const rgba = (color: string, a: number) => `rgba(${rgbOf(color).join(",")},${a.toFixed(4)})`;
 
-function hslOf(color: string): [number, number] | null {
-  if (!/^\s*(#|rgb)/i.test(color)) return null;
-  const [r, g, b] = rgbOf(color).map((v) => v / 255);
-  const mx = Math.max(r, g, b);
-  const mn = Math.min(r, g, b);
-  const l = (mx + mn) / 2;
-  const d = mx - mn;
-  if (d === 0) return [0, 0];
-  const sat = d / (1 - Math.abs(2 * l - 1));
-  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, sat];
-}
-
 function makeCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
@@ -194,7 +281,7 @@ function makeCanvas(w: number, h: number) {
   return c;
 }
 
-function buildField(px: number, seed: number) {
+function buildField(px: number, seed: number, theme: PaletteConfig) {
   const w = Math.round(px);
   const h = Math.round(px * HN);
   const rest = makeCanvas(w, h);
@@ -206,8 +293,8 @@ function buildField(px: number, seed: number) {
   const d1 = i1.data;
   const d2 = i2.data;
   const rand = rng(seed);
-  const fill = rgbOf(FIELD_FILL);
-  const shades = FIELD_SHADES.map(({ shape: [cx, cy, sx, sy, th], color, opacity }) => ({
+  const fill = rgbOf(theme.fieldFill);
+  const shades = theme.shades.map(({ shape: [cx, cy, sx, sy, th], color, opacity }) => ({
     cx,
     cy,
     isx: 1 / Math.abs(sx),
@@ -217,7 +304,7 @@ function buildField(px: number, seed: number) {
     rgb: rgbOf(color),
     a: opacity,
   }));
-  const rims = FIELD_RIMS.map(({ shape: [off, sp, sg], color, opacity }) => ({
+  const rims = theme.rims.map(({ shape: [off, sp, sg], color, opacity }) => ({
     off,
     sp,
     sg,
@@ -280,21 +367,21 @@ function buildField(px: number, seed: number) {
   return { rest, lift };
 }
 
-function buildHalo(px: number) {
+function buildHalo(px: number, theme: PaletteConfig) {
   const s = 0.25;
   const w = Math.max(8, Math.round(((CW + 2 * BX) * px * s) / CW));
   const h = Math.max(8, Math.round(((CH + 2 * BY) * px * s) / CW));
   const c = makeCanvas(w, h);
   const ctx = c.getContext("2d")!;
   const img = ctx.createImageData(w, h);
-  const [hr, hg, hb] = rgbOf(HALO.color);
+  const [hr, hg, hb] = rgbOf(theme.halo.color);
   for (let j = 0; j < h; j++) {
     const v = (((j + 0.5) / h) * (CH + 2 * BY) - BY) / CW;
     for (let i = 0; i < w; i++) {
       const u = (((i + 0.5) / w) * (CW + 2 * BX) - BX) / CW;
-      const a = (u - HALO.cx) / HALO.sx;
-      const e = (v - HALO.cy) / HALO.sy;
-      const k = Math.exp(-0.5 * (a * a + e * e)) * HALO.opacity;
+      const a = (u - theme.halo.cx) / theme.halo.sx;
+      const e = (v - theme.halo.cy) / theme.halo.sy;
+      const k = Math.exp(-0.5 * (a * a + e * e)) * theme.halo.opacity;
       const p = (j * w + i) * 4;
       img.data[p] = hr;
       img.data[p + 1] = hg;
@@ -306,26 +393,26 @@ function buildHalo(px: number) {
   return c;
 }
 
-function buildGrid(px: number) {
+function buildGrid(px: number, theme: PaletteConfig) {
   const w = Math.round(px);
   const h = Math.round(px * HN);
   const c = makeCanvas(w, h);
   const ctx = c.getContext("2d")!;
   const s = px / CW;
   ctx.scale(s, s);
-  ctx.strokeStyle = GRID_COLOR;
+  ctx.strokeStyle = theme.gridColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let k = -6; k <= 6; k++) {
+  for (let k = -5; k <= 5; k++) {
     const x = CW / 2 + GRID_DX * k;
-    ctx.moveTo(x, 250);
-    ctx.lineTo(x, CH);
+    ctx.moveTo(x, 128);
+    ctx.lineTo(x, 386);
   }
-  for (let k = -6; k <= 6; k++) {
+  for (let k = 0; k <= 5; k++) {
     const y = GRID_Y0 + GRID_DY * k;
-    if (y < 250 || y > CH) continue;
-    ctx.moveTo(0, y);
-    ctx.lineTo(CW, y);
+    if (y > 372) continue;
+    ctx.moveTo(PLOT_X0, y);
+    ctx.lineTo(PLOT_X1, y);
   }
   ctx.stroke();
   const mw = 64;
@@ -335,11 +422,11 @@ function buildGrid(px: number) {
   const img = mc.createImageData(mw, mh);
   for (let j = 0; j < mh; j++) {
     const y = ((j + 0.5) / mh) * CH;
-    const my = smooth((y - 350) / 230);
+    const my = smooth((y - 120) / 80) * (1 - smooth((y - 340) / 56));
     for (let i = 0; i < mw; i++) {
       const x = ((i + 0.5) / mw) * CW;
-      const mx = Math.exp(-0.5 * Math.pow((x - CW / 2) / 92, 2));
-      img.data[(j * mw + i) * 4 + 3] = Math.round(255 * GRID_ALPHA * mx * my);
+      const mx = Math.exp(-0.5 * Math.pow((x - CW / 2) / 145, 2));
+      img.data[(j * mw + i) * 4 + 3] = Math.round(255 * theme.gridAlpha * mx * my);
     }
   }
   mc.putImageData(img, 0, 0);
@@ -368,7 +455,7 @@ function grainTile() {
   return c.toDataURL();
 }
 
-type Curve = { ys: Float32Array; peakX: number; lo: number; hi: number; n: number };
+type Curve = { ys: Float32Array; peakX: number; peakIdx: number; lo: number; hi: number; n: number };
 
 function buildCurve(data: number[]): Curve {
   const vals = data.length >= 2 ? data : data.length === 1 ? [data[0], data[0]] : [0, 0];
@@ -416,7 +503,7 @@ function buildCurve(data: number[]): Curve {
     }
     ys[x] = y;
   }
-  return { ys, peakX: PLOT_X0 + pk * h, lo, hi, n };
+  return { ys, peakX: PLOT_X0 + pk * h, peakIdx: pk, lo, hi, n };
 }
 
 function curveY(ys: Float32Array, x: number) {
@@ -482,7 +569,7 @@ function frameAt(t: number, loop: number): Frame {
     const s = (((t - (L - 2.2)) % L) + L) % L;
     f.breath = s < T_BREATH ? Math.pow(Math.sin((Math.PI * s) / T_BREATH), 2) : 0;
   } else if (t > T_REST) {
-    f.breath = 0.6 * Math.pow(Math.sin((Math.PI * (t - T_REST)) / 7), 2);
+    f.breath = 0.55 * Math.pow(Math.sin((Math.PI * (t - T_REST)) / 7), 2);
   }
   return f;
 }
@@ -493,16 +580,19 @@ export function PeakChart({
   value = 400,
   valueSuffix = "%",
   decimals = 0,
-  title = "Conversion rate",
-  caption = "Increase vs last month",
-  updatedText = "Data updated 2h ago",
+  title = "Sample Enquiry Volume",
+  description,
+  caption,
+  badgeText,
+  stats,
+  updatedText = "Sample preview",
   trend = "up",
   periods = ["Weekly", "Monthly", "Yearly"],
   period,
   defaultPeriod = "Monthly",
   onPeriodChange,
-  accent = BASE_ACCENT,
-  width = 420,
+  palette = "iris",
+  width = 392,
   loop = 0,
   backdrop = false,
   formatValue,
@@ -510,6 +600,7 @@ export function PeakChart({
   className,
   style,
 }: PeakChartProps) {
+  const theme = PALETTES[palette];
   const [innerPeriod, setInnerPeriod] = React.useState(defaultPeriod);
   const current = period ?? innerPeriod;
   const [open, setOpen] = React.useState(false);
@@ -519,6 +610,11 @@ export function PeakChart({
   const builtIn = SERIES[current];
   const pointLabels =
     labels ?? (builtIn && builtIn.data.length === series.length ? builtIn.labels : undefined);
+
+  const initialCurve = React.useMemo(() => buildCurve(series), [series]);
+  const startLabel = pointLabels?.[0] ?? "";
+  const endLabel = pointLabels?.[pointLabels.length - 1] ?? "";
+  const peakLabel = pointLabels?.[initialCurve.peakIdx] ?? "";
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const cardRef = React.useRef<HTMLDivElement>(null);
@@ -533,7 +629,7 @@ export function PeakChart({
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   const live = React.useRef({
-    curve: buildCurve(series),
+    curve: initialCurve,
     from: null as Curve | null,
     morph: 1,
     labels: pointLabels,
@@ -612,10 +708,10 @@ export function PeakChart({
     canvas.style.top = `${-byc}px`;
     canvas.style.width = `${canvas.width / dpr}px`;
     canvas.style.height = `${canvas.height / dpr}px`;
-    const fieldPx = Math.min(width * dpr, Math.max(width, 700));
-    const { rest: field, lift: bright } = buildField(fieldPx, 11);
-    const grid = buildGrid(width * dpr);
-    const halo = buildHalo(width);
+    const fieldPx = Math.min(width * dpr, Math.max(width, 640));
+    const { rest: field, lift: bright } = buildField(fieldPx, palette === "amber" ? 23 : 11, theme);
+    const grid = buildGrid(width * dpr, theme);
+    const halo = buildHalo(width, theme);
     const tLand = (frac: number) => T_DRAW0 + T_DRAW * inverseEase(frac);
 
     let clock = reduce ? T_REST + 0.01 : 0;
@@ -683,8 +779,8 @@ export function PeakChart({
       }
       if (numRef.current) {
         numRef.current.style.opacity = String(F.numA);
-        numRef.current.style.transform = `translateY(${(F.numY * 5 * u).toFixed(2)}px)`;
-        const blur = Math.abs(F.numY) * 6 * u;
+        numRef.current.style.transform = `translateY(${(F.numY * 6 * u).toFixed(2)}px)`;
+        const blur = Math.abs(F.numY) * 5 * u;
         numRef.current.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "";
       }
       if (arrowRef.current) {
@@ -711,6 +807,13 @@ export function PeakChart({
         ctx.globalAlpha = F.grid;
         ctx.drawImage(grid, 0, 0, CW, CH);
       }
+      ctx.globalAlpha = F.grid * 0.65;
+      ctx.strokeStyle = "rgba(255,255,255,0.1)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(PLOT_X0, PLOT_BOTTOM + 18);
+      ctx.lineTo(PLOT_X1, PLOT_BOTTOM + 18);
+      ctx.stroke();
       ctx.globalAlpha = 1;
 
       const x0 = F.erase * CW;
@@ -723,7 +826,7 @@ export function PeakChart({
           let a = lineAlpha(x - peakX - LINE_CENTER);
           if (head > 0.001 && x <= x1 + 10) a = Math.max(a, head * Math.exp(-Math.max(0, x1 - x) / 70));
           if (F.erase > 0) a *= smooth((x - x0) / 60);
-          g.addColorStop(i / 54, rgba(LINE_COLOR, a));
+          g.addColorStop(i / 54, rgba(theme.lineColor, a));
         }
         ctx.strokeStyle = g;
         ctx.lineWidth = LINE_W;
@@ -742,39 +845,46 @@ export function PeakChart({
         const baseX = Math.min(x1, restX);
         const dx = baseX + (L.hoverX - baseX) * L.hoverMix;
         const dy = curveY(ys, dx) + DOT_DY * (1 - L.hoverMix) * clamp01(baseX / restX);
+
+        ctx.save();
+        ctx.globalAlpha = F.dotA * clamp01(baseX / restX);
+        ctx.strokeStyle = theme.guideColor;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(dx, dy + DOT_R * 0.8);
+        ctx.lineTo(dx, PLOT_BOTTOM + 18);
+        ctx.stroke();
+        ctx.restore();
+
         const sinceLand = t - tLand(restX / CW);
         const pulse = sinceLand > 0 && sinceLand < 1.1 && !reduce ? sinceLand / 1.1 : -1;
         ctx.globalAlpha = F.dotA;
         ctx.translate(dx, dy);
         ctx.scale(F.dotS, F.dotS);
         const boost = pulse >= 0 ? Math.sin(Math.PI * Math.min(1, pulse * 1.6)) : 0;
-        const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 30);
-        const ha = (a: number) => rgba(DOT_GLOW, Math.min(1, a * (1 + 0.9 * boost)));
-        hg.addColorStop(0, ha(0.47));
-        hg.addColorStop(15 / 30, ha(0.47));
-        hg.addColorStop(17 / 30, ha(0.41));
-        hg.addColorStop(19 / 30, ha(0.31));
-        hg.addColorStop(21 / 30, ha(0.17));
-        hg.addColorStop(23 / 30, ha(0.1));
-        hg.addColorStop(25 / 30, ha(0.06));
-        hg.addColorStop(27 / 30, ha(0.03));
+        const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 28);
+        const ha = (a: number) => rgba(theme.dotGlow, Math.min(1, a * (1 + 0.85 * boost)));
+        hg.addColorStop(0, ha(0.45));
+        hg.addColorStop(0.5, ha(0.32));
+        hg.addColorStop(0.75, ha(0.12));
         hg.addColorStop(1, ha(0));
         ctx.fillStyle = hg;
         ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
         ctx.fill();
         if (pulse >= 0) {
-          const r = DOT_R + 26 * easeOut(pulse);
-          ctx.strokeStyle = rgba(PULSE_COLOR, 0.55 * (1 - pulse) * (1 - pulse));
-          ctx.lineWidth = 2.2 * (1 - pulse) + 0.6;
+          const r = DOT_R + 24 * easeOut(pulse);
+          ctx.strokeStyle = rgba(theme.pulseColor, 0.55 * (1 - pulse) * (1 - pulse));
+          ctx.lineWidth = 2.0 * (1 - pulse) + 0.6;
           ctx.beginPath();
           ctx.arc(0, 0, r, 0, Math.PI * 2);
           ctx.stroke();
         }
         const bg = ctx.createLinearGradient(0, -DOT_R, 0, DOT_R);
-        bg.addColorStop(0, DOT_TOP);
-        bg.addColorStop(0.45, DOT_MID);
-        bg.addColorStop(1, DOT_BOTTOM);
+        bg.addColorStop(0, theme.dotTop);
+        bg.addColorStop(0.48, theme.dotMid);
+        bg.addColorStop(1, theme.dotBottom);
         ctx.fillStyle = bg;
         ctx.beginPath();
         ctx.arc(0, 0, DOT_R, 0, Math.PI * 2);
@@ -785,7 +895,7 @@ export function PeakChart({
         const rd = readRef.current;
         if (rd) {
           rd.style.opacity = L.hoverMix.toFixed(3);
-          rd.style.transform = `translate(${(dx * u).toFixed(1)}px, ${((dy - 26) * u).toFixed(1)}px) translate(-50%, -100%) scale(${(0.92 + 0.08 * L.hoverMix).toFixed(3)})`;
+          rd.style.transform = `translate(${(dx * u).toFixed(1)}px, ${((dy - 24) * u).toFixed(1)}px) translate(-50%, -100%) scale(${(0.92 + 0.08 * L.hoverMix).toFixed(3)})`;
           if (L.hoverMix > 0.01) {
             const v = lo + ((PLOT_BOTTOM - curveY(ys, dx)) / (PLOT_BOTTOM - PLOT_TOP)) * (hi - lo);
             const txt = L.fmt ? L.fmt(v) : `${Math.round(v).toLocaleString("en-US")}${L.suffix}`;
@@ -848,7 +958,7 @@ export function PeakChart({
       if (raf) cancelAnimationFrame(raf);
       L.kick = () => {};
     };
-  }, [width, u]);
+  }, [width, u, palette, theme]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -892,29 +1002,8 @@ export function PeakChart({
     live.current.kick();
   };
 
-  const tint = (() => {
-    const a = hslOf(accent);
-    const b = hslOf(BASE_ACCENT);
-    if (!a || !b) return undefined;
-    let d = a[0] - b[0];
-    if (d > 180) d -= 360;
-    if (d < -180) d += 360;
-    const k = b[1] > 0 ? a[1] / b[1] : 1;
-    if (Math.abs(d) < 0.5 && Math.abs(k - 1) < 0.02) return undefined;
-    return `hue-rotate(${d.toFixed(1)}deg) saturate(${k.toFixed(3)})`;
-  })();
-
   const px = (n: number) => `${(n * u).toFixed(3)}px`;
-  const textBase: React.CSSProperties = {
-    position: "absolute",
-    whiteSpace: "nowrap",
-    fontFamily: font,
-    fontStretch: "110%",
-    fontWeight: 300,
-    margin: 0,
-    lineHeight: 1,
-  };
-  const trendColor = trend === "down" ? "#f08a8a" : "#93cfa2";
+  const scaledMin = (n: number, min: number) => `${Math.max(min, n * u).toFixed(2)}px`;
   const finalDigits = value.toLocaleString("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -927,131 +1016,133 @@ export function PeakChart({
       style={{
         position: "relative",
         width,
-        height: width * HN,
+        height: Math.round(width * HN),
         borderRadius: px(CR),
         flex: "none",
         fontFamily: font,
         color: "#fff",
         userSelect: "none",
         WebkitUserSelect: "none",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.09)",
       }}
     >
       <canvas
         ref={canvasRef}
         aria-hidden
-        style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", filter: tint }}
+        style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}
       />
+
+      {/* Top metadata bar */}
       <div
-        onPointerMove={onMove}
-        onPointerDown={onMove}
-        onPointerLeave={onLeave}
-        onPointerCancel={onLeave}
         style={{
           position: "absolute",
-          left: 0,
-          top: px(96),
-          width: "100%",
-          height: px(330),
-          touchAction: "pan-y",
-          cursor: "crosshair",
-        }}
-      />
-      <p
-        data-part="updated"
-        style={{
-          ...textBase,
-          left: px(45.6),
-          top: px(43.6),
-          fontSize: px(18.6),
-          fontStretch: "107.7%",
-          fontWeight: 200,
-          color: "#99a3b6",
-        }}
-      >
-        {updatedText}
-      </p>
-
-      <button
-        ref={pillRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          position: "absolute",
-          right: px(46),
-          top: px(35),
-          height: px(37),
-          borderRadius: px(18.5),
-          border: 0,
-          padding: `0 ${px(19.8)} 0 ${px(19.4)}`,
+          left: px(36),
+          right: px(36),
+          top: px(30),
           display: "flex",
-          alignItems: "flex-start",
-          gap: px(6.72),
-          background: "rgba(255,255,255,0.13)",
-          cursor: "pointer",
-          color: "#b9cdf2",
-          fontFamily: font,
-          outlineOffset: 2,
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: px(12),
+          zIndex: 4,
         }}
       >
-        <span
-          data-part="period"
-          style={{
-            ...textBase,
-            position: "relative",
-            display: "block",
-            marginTop: px(10.6),
-            fontSize: px(17.2),
-            fontStretch: "115%",
-            fontWeight: 200,
-            color: "#acc1e7",
-          }}
-        >
-          {current}
-        </span>
-        <svg
-          viewBox="0 0 12 7"
-          aria-hidden
-          style={{
-            flex: "none",
-            marginTop: px(15.9),
-            width: px(12),
-            height: px(7),
-            overflow: "visible",
-            transition: "transform .2s ease",
-            transform: open ? "rotate(180deg)" : "none",
-          }}
-        >
-          <path
-            d="M0.8 0.8 L6 6 L11.2 0.8"
-            fill="none"
-            stroke="#9fb7e0"
-            strokeWidth={1.25}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
+        <div style={{ display: "inline-flex", alignItems: "center", gap: px(9), minWidth: 0 }}>
+          <span
+            aria-hidden
+            style={{
+              width: Math.max(6, 9 * u),
+              height: Math.max(6, 9 * u),
+              borderRadius: 999,
+              background: theme.accentDot,
+              boxShadow: `0 0 ${Math.max(6, 12 * u)}px ${theme.accentDot}`,
+              flex: "none",
+            }}
           />
-        </svg>
-      </button>
+          <p
+            data-part="updated"
+            style={{
+              margin: 0,
+              whiteSpace: "nowrap",
+              fontSize: scaledMin(15.5, 10),
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+              fontWeight: 500,
+              color: theme.mutedText,
+            }}
+          >
+            {updatedText}
+          </p>
+        </div>
 
+        <button
+          ref={pillRef}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          style={{
+            height: Math.max(26, 38 * u),
+            borderRadius: 999,
+            border: `1px solid ${theme.surfaceBorder}`,
+            padding: `0 ${Math.max(10, 16 * u)}px`,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: Math.max(4, 7 * u),
+            background: theme.pillBg,
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
+            cursor: "pointer",
+            color: theme.pillText,
+            fontFamily: font,
+            fontSize: scaledMin(16.5, 10.5),
+            fontWeight: 450,
+            outlineOffset: 2,
+          }}
+        >
+          <span data-part="period">{current}</span>
+          <svg
+            viewBox="0 0 12 7"
+            aria-hidden
+            style={{
+              flex: "none",
+              width: Math.max(8, 10.5 * u),
+              height: Math.max(5, 6.2 * u),
+              overflow: "visible",
+              transition: "transform .2s ease",
+              transform: open ? "rotate(180deg)" : "none",
+            }}
+          >
+            <path
+              d="M0.8 0.8 L6 6 L11.2 0.8"
+              fill="none"
+              stroke={theme.pillText}
+              strokeWidth={1.35}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </button>
+      </div>
+
+      {/* Period dropdown menu */}
       <div
         ref={menuRef}
         role="listbox"
         aria-label="Period"
         style={{
           position: "absolute",
-          right: px(46),
-          top: px(80),
-          minWidth: px(150),
-          padding: px(6),
-          borderRadius: px(16),
-          zIndex: 3,
-          background: "rgba(20,34,64,0.55)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          boxShadow: "0 18px 40px -12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)",
-          backdropFilter: "blur(18px) saturate(150%)",
-          WebkitBackdropFilter: "blur(18px) saturate(150%)",
+          right: px(36),
+          top: `calc(${px(30)} + ${Math.max(26, 38 * u) + 6}px)`,
+          minWidth: Math.max(118, 152 * u),
+          padding: Math.max(4, 6 * u),
+          borderRadius: Math.max(12, 16 * u),
+          zIndex: 10,
+          background: theme.surfaceBg,
+          border: `1px solid ${theme.surfaceBorder}`,
+          boxShadow: "0 18px 40px -12px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.08)",
+          backdropFilter: "blur(18px) saturate(140%)",
+          WebkitBackdropFilter: "blur(18px) saturate(140%)",
           transformOrigin: "top right",
           transition: "opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2), visibility .22s",
           opacity: open ? 1 : 0,
@@ -1071,16 +1162,15 @@ export function PeakChart({
               alignItems: "center",
               justifyContent: "space-between",
               width: "100%",
-              height: px(36),
-              padding: `0 ${px(12)}`,
+              height: Math.max(28, 36 * u),
+              padding: `0 ${Math.max(9, 12 * u)}px`,
               border: 0,
-              borderRadius: px(10),
-              background: p === current ? "rgba(255,255,255,0.09)" : "transparent",
+              borderRadius: Math.max(7, 10 * u),
+              background: p === current ? "rgba(255,255,255,0.1)" : "transparent",
               cursor: "pointer",
-              color: p === current ? "#e6eeff" : "#aebcd6",
+              color: p === current ? "#ffffff" : theme.mutedText,
               fontFamily: font,
-              fontStretch: "116%",
-              fontSize: px(15.5),
+              fontSize: scaledMin(15.5, 11),
               textAlign: "left",
             }}
             onPointerEnter={(e) => {
@@ -1092,11 +1182,11 @@ export function PeakChart({
           >
             {p}
             {p === current && (
-              <svg viewBox="0 0 12 9" aria-hidden style={{ width: px(12), height: px(9) }}>
+              <svg viewBox="0 0 12 9" aria-hidden style={{ width: Math.max(9, 11 * u), height: Math.max(7, 9 * u) }}>
                 <path
                   d="M1 4.6 L4.4 8 L11 1"
                   fill="none"
-                  stroke="#9fc0ff"
+                  stroke={theme.accentText}
                   strokeWidth={1.6}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -1108,6 +1198,25 @@ export function PeakChart({
         ))}
       </div>
 
+      {/* Interactive plot scrubber area */}
+      <div
+        onPointerMove={onMove}
+        onPointerDown={onMove}
+        onPointerLeave={onLeave}
+        onPointerCancel={onLeave}
+        style={{
+          position: "absolute",
+          left: 0,
+          top: px(112),
+          width: "100%",
+          height: px(282),
+          touchAction: "pan-y",
+          cursor: "crosshair",
+          zIndex: 2,
+        }}
+      />
+
+      {/* Hover readout tooltip */}
       <div
         ref={readRef}
         aria-hidden
@@ -1117,139 +1226,238 @@ export function PeakChart({
           top: 0,
           opacity: 0,
           pointerEvents: "none",
-          zIndex: 2,
+          zIndex: 5,
           display: "flex",
           alignItems: "baseline",
-          gap: px(7),
-          padding: `${px(7)} ${px(11)}`,
-          borderRadius: px(11),
-          background: "rgba(18,36,72,0.55)",
-          border: "1px solid rgba(160,195,255,0.18)",
+          gap: Math.max(5, 7 * u),
+          padding: `${Math.max(4, 7 * u)}px ${Math.max(8, 11 * u)}px`,
+          borderRadius: Math.max(8, 11 * u),
+          background: theme.surfaceBg,
+          border: `1px solid ${theme.surfaceBorder}`,
           backdropFilter: "blur(10px)",
           WebkitBackdropFilter: "blur(10px)",
           whiteSpace: "nowrap",
           fontFamily: font,
-          fontStretch: "116%",
         }}
       >
-        <span ref={readValRef} style={{ fontSize: px(16), fontWeight: 600, color: "#fff" }} />
-        <span ref={readLabRef} style={{ fontSize: px(12.5), color: "#9fb0cc" }} />
+        <span ref={readValRef} style={{ fontSize: scaledMin(16.5, 11), fontWeight: 600, color: "#fff" }} />
+        <span ref={readLabRef} style={{ fontSize: scaledMin(13, 9.5), color: theme.accentText }} />
       </div>
 
-      <p
-        data-part="title"
-        style={{
-          ...textBase,
-          left: 0,
-          right: 0,
-          textAlign: "center",
-          top: px(441.4),
-          fontSize: px(20.2),
-          fontStretch: "115%",
-          fontWeight: 200,
-          color: "#9298a5",
-        }}
-      >
-        {title}
-      </p>
-      <div
-        ref={numRef}
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: px(469),
-          display: "flex",
-          justifyContent: "center",
-          opacity: 0,
-        }}
-      >
+      {/* Axis range row */}
+      {(startLabel || endLabel || peakLabel) && (
         <div
-          data-part="value"
+          aria-hidden
           style={{
-            position: "relative",
-            fontFamily: font,
-            fontWeight: 500,
-            fontSize: px(89.2),
-            lineHeight: 1,
-            letterSpacing: px(-0.5),
+            position: "absolute",
+            left: px(36),
+            right: px(36),
+            top: px(388),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontSize: scaledMin(14.5, 9.5),
+            color: theme.mutedText,
+            opacity: 0.9,
             whiteSpace: "nowrap",
-            marginLeft: px(-8.5),
           }}
         >
-          <span
-            style={{
-              position: "relative",
-              display: "inline-block",
-              fontVariantNumeric: "tabular-nums",
-              fontStretch: "106%",
-            }}
-          >
-            <span style={{ visibility: "hidden" }}>{finalDigits}</span>
-            <span ref={digitsRef} style={{ position: "absolute", right: 0, top: 0 }}>
-              {finalDigits}
+          <span>{startLabel}</span>
+          {peakLabel && (
+            <span style={{ color: theme.accentText, fontWeight: 500 }}>
+              Peak · {peakLabel}
             </span>
-          </span>
-          <span
-            data-part="suffix"
-            style={{
-              display: "inline-block",
-              fontStretch: "76%",
-              marginLeft: px(1.5),
-              marginRight: px(-4),
-              transform: "scaleX(0.93)",
-              transformOrigin: "0 50%",
-            }}
-          >
-            {valueSuffix}
-          </span>
-          {trend !== "none" && (
-            <svg
-              ref={arrowRef}
-              viewBox="0 0 8 8"
-              aria-hidden
-              style={{
-                position: "absolute",
-                left: "100%",
-                marginLeft: px(5.5),
-                top: px(16.4),
-                width: px(7),
-                height: px(7),
-                overflow: "visible",
-                transformOrigin: "0% 100%",
-                opacity: 0,
-                rotate: trend === "down" ? "90deg" : undefined,
-              }}
-            >
-              <path
-                d="M0.6 7.4 L7.2 0.8 M2 0.6 L7.4 0.6 L7.4 6"
-                fill="none"
-                stroke={trendColor}
-                strokeWidth={1.1}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
           )}
+          <span>{endLabel}</span>
         </div>
-      </div>
-      <p
-        data-part="caption"
+      )}
+
+      {/* Editorial metric footer */}
+      <div
         style={{
-          ...textBase,
-          left: 0,
-          right: 0,
-          textAlign: "center",
-          top: px(560.9),
-          fontSize: px(11.6),
-          fontStretch: "108%",
-          fontWeight: 250,
-          color: "#9299a8",
+          position: "absolute",
+          left: px(36),
+          right: px(36),
+          top: px(438),
+          bottom: px(32),
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          gap: Math.max(6, 12 * u),
         }}
       >
-        {caption}
-      </p>
+        <div>
+          <p
+            data-part="title"
+            style={{
+              margin: 0,
+              fontSize: scaledMin(23, 12.5),
+              fontWeight: 500,
+              lineHeight: 1.25,
+              letterSpacing: "-0.01em",
+              color: "#f4f4f6",
+            }}
+          >
+            {title}
+          </p>
+
+          <div
+            ref={numRef}
+            style={{
+              marginTop: Math.max(3, 6 * u),
+              display: "flex",
+              alignItems: "baseline",
+              flexWrap: "wrap",
+              gap: Math.max(6, 12 * u),
+              opacity: 0,
+            }}
+          >
+            <div
+              data-part="value"
+              style={{
+                position: "relative",
+                fontFamily: font,
+                fontWeight: 600,
+                fontSize: scaledMin(74, 38),
+                lineHeight: 1,
+                letterSpacing: "-0.03em",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <span
+                style={{
+                  position: "relative",
+                  display: "inline-block",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                <span style={{ visibility: "hidden" }}>{finalDigits}</span>
+                <span ref={digitsRef} style={{ position: "absolute", right: 0, top: 0 }}>
+                  {finalDigits}
+                </span>
+              </span>
+              {valueSuffix && (
+                <span
+                  data-part="suffix"
+                  style={{
+                    display: "inline-block",
+                    fontSize: "0.78em",
+                    marginLeft: px(3),
+                    color: theme.accentText,
+                  }}
+                >
+                  {valueSuffix}
+                </span>
+              )}
+            </div>
+
+            {(badgeText || trend !== "none") && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: Math.max(3, 5 * u),
+                  borderRadius: 999,
+                  padding: `${Math.max(2, 5 * u)}px ${Math.max(7, 11 * u)}px`,
+                  background: theme.badgeBg,
+                  border: `1px solid ${theme.badgeBorder}`,
+                  fontSize: scaledMin(14.5, 9.5),
+                  fontWeight: 500,
+                  lineHeight: 1.2,
+                  color: theme.badgeText,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {trend !== "none" && (
+                  <svg
+                    ref={arrowRef}
+                    viewBox="0 0 8 8"
+                    aria-hidden
+                    style={{
+                      width: Math.max(6.5, 8 * u),
+                      height: Math.max(6.5, 8 * u),
+                      overflow: "visible",
+                      transformOrigin: "center",
+                      opacity: 0,
+                      rotate: trend === "down" ? "90deg" : undefined,
+                    }}
+                  >
+                    <path
+                      d="M0.8 7.2 L7.2 0.8 M2.2 0.8 L7.2 0.8 L7.2 5.8"
+                      fill="none"
+                      stroke={theme.accentText}
+                      strokeWidth={1.3}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                )}
+                {badgeText ?? (trend === "down" ? "Lower" : "Higher")}
+              </span>
+            )}
+          </div>
+
+          {(description ?? caption) && (
+            <p
+              data-part="caption"
+              style={{
+                margin: `${Math.max(5, 10 * u)}px 0 0`,
+                fontSize: scaledMin(18.5, 11),
+                lineHeight: 1.4,
+                fontWeight: 400,
+                color: theme.mutedText,
+              }}
+            >
+              {description ?? caption}
+            </p>
+          )}
+        </div>
+
+        {stats && stats.length > 0 && (
+          <div
+            style={{
+              paddingTop: Math.max(8, 16 * u),
+              borderTop: `1px solid ${theme.subtleBorder}`,
+              display: "grid",
+              gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))`,
+              gap: Math.max(8, 16 * u),
+            }}
+          >
+            {stats.map((stat) => (
+              <div key={stat.label} style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: scaledMin(14.5, 9.5),
+                    color: theme.mutedText,
+                    lineHeight: 1.25,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {stat.label}
+                </div>
+                <div
+                  style={{
+                    marginTop: Math.max(2, 4 * u),
+                    fontSize: scaledMin(18, 11),
+                    fontWeight: 500,
+                    color: "#f4f4f6",
+                    lineHeight: 1.25,
+                    fontVariantNumeric: "tabular-nums",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 
