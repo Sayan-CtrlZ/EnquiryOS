@@ -139,9 +139,9 @@ function VoiceCardContent({
         className="pointer-events-none absolute inset-x-12 -top-16 h-32 rounded-full bg-white/[0.045] blur-3xl"
       />
 
-      <div className="relative z-10 border-b border-white/[0.08] p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+      <div className="relative z-10 border-b border-white/[0.08] p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onTogglePlay}
@@ -158,7 +158,7 @@ function VoiceCardContent({
                 <Play className="ml-0.5 size-4 fill-current" />
               )}
             </button>
-            <div>
+            <div className="min-w-0">
               <div className="text-sm font-medium text-white">
                 {sample.language}
               </div>
@@ -167,7 +167,7 @@ function VoiceCardContent({
               </div>
             </div>
           </div>
-          <span className="text-xs text-zinc-500">{sample.route}</span>
+          <span className="shrink-0 text-xs text-zinc-500">{sample.route}</span>
         </div>
 
         {/* Click-to-seek Monochrome Waveform Bars */}
@@ -200,9 +200,9 @@ function VoiceCardContent({
         </div>
       </div>
 
-      <div className="relative z-10 p-5 sm:p-6">
+      <div className="relative z-10 p-4 sm:p-6">
         <p className="text-xs font-medium text-zinc-500">Transcript</p>
-        <p className="mt-2 text-base leading-relaxed text-zinc-100 sm:text-[17px]">
+        <p className="mt-2 text-[15px] leading-relaxed text-zinc-100 sm:text-[17px]">
           “{sample.transcript}”
         </p>
         <p className="mt-2 text-xs leading-relaxed text-zinc-500 sm:text-[13px]">
@@ -213,10 +213,10 @@ function VoiceCardContent({
           {sample.fields.map((field) => (
             <div
               key={field.label}
-              className="flex items-center justify-between gap-4 py-2.5 text-sm"
+              className="flex flex-col items-start gap-0.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4"
             >
-              <span className="text-zinc-500">{field.label}</span>
-              <span className="text-right font-medium text-zinc-100">
+              <span className="text-xs text-zinc-500 sm:text-sm">{field.label}</span>
+              <span className="font-medium text-zinc-100 sm:text-right">
                 {field.value}
               </span>
             </div>
@@ -682,11 +682,11 @@ export function VoiceIntakeSection() {
               initial={
                 prefersReducedMotion
                   ? false
-                  : { opacity: 0, x: 24, y: 28, filter: "blur(6px)" }
+                  : { opacity: 0, y: 20 }
               }
-              whileInView={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
-              viewport={{ once: false, amount: 0.25 }}
-              transition={{ duration: 0.75, ease: SMOOTH_EASE }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.48, ease: SMOOTH_EASE }}
             >
               <VoiceCardContent
                 sample={item}

@@ -79,10 +79,10 @@ const HOW_IT_WORKS_DEAL_CARDS: DealCard[] = HOW_IT_WORKS_DEAL_ITEMS.map((c) => (
   content: (
     <div className="h-full w-full rounded-[inherit] border border-white/[0.12] bg-[var(--deal-bg,#070709)] text-[var(--deal-ink,#ffffff)] [container-type:size]">
       <div className="flex h-full flex-col justify-between p-[6.5cqw]">
-        <span className="text-[8.5cqw] leading-none font-medium tracking-[-0.035em]">
+        <span className="text-[clamp(1.35rem,8.5cqw,2.75rem)] leading-none font-medium tracking-[-0.035em]">
           {c.title}
         </span>
-        <span className="max-w-[78%] text-[3.9cqw] leading-[1.36] text-[var(--deal-mute,#a1a1aa)]">
+        <span className="max-w-[92%] text-[clamp(0.8125rem,4.1cqw,1.25rem)] leading-[1.36] text-[var(--deal-mute,#a1a1aa)] sm:max-w-[78%]">
           {c.line}
         </span>
       </div>
@@ -209,12 +209,22 @@ export function LandingPage({
     return () => observer.disconnect();
   }, []);
 
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false,
+  );
   const [peakWidth, setPeakWidth] = useState<number>(() => {
     if (typeof window === "undefined") return 392;
-    if (window.innerWidth < 420) return 276;
-    if (window.innerWidth < 768) return 330;
-    return 392;
+    return Math.min(392, Math.max(280, window.innerWidth - 32));
   });
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -233,17 +243,14 @@ export function LandingPage({
   }, []);
 
   useEffect(() => {
-    function updateWidth() {
-      if (window.innerWidth < 420) {
-        setPeakWidth(276);
-      } else if (window.innerWidth < 768) {
-        setPeakWidth(330);
-      } else {
-        setPeakWidth(392);
-      }
+    function updateViewport() {
+      const w = window.innerWidth;
+      setIsMobile(w < 768);
+      setPeakWidth(Math.min(392, Math.max(280, w - 32)));
     }
-    window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
   function scrollToSection(id: string) {
@@ -355,7 +362,7 @@ export function LandingPage({
             </button>
             <ShinyButton
               size="sm"
-              className="px-3! py-2! text-xs! md:px-5! md:py-2.5! md:text-[13px]!"
+              className="inline-flex! min-h-10! items-center! justify-center! px-3! py-2! text-xs! md:min-h-0! md:px-5! md:py-2.5! md:text-[13px]!"
               label={comingSoon ? "Coming Soon" : "Get Started"}
               onClick={comingSoon ? handleComingSoon : onSignUpClick}
               fillColor="#000000"
@@ -366,72 +373,83 @@ export function LandingPage({
             <button
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
               aria-label={mobileNavOpen ? "Close menu" : "Open menu"}
-              className="inline-flex size-9 items-center justify-center rounded-md border border-white/15 bg-white/[0.04] text-zinc-200 md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-md border border-white/15 bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.08] md:hidden"
             >
               {mobileNavOpen ? (
-                <X className="h-4 w-4" />
+                <X className="h-4.5 w-4.5" />
               ) : (
-                <Menu className="h-4 w-4" />
+                <Menu className="h-4.5 w-4.5" />
               )}
             </button>
           </div>
         </div>
 
         {mobileNavOpen ? (
-          <div className="absolute inset-x-0 top-full z-50 bg-black/95 px-4 py-3 shadow-[0_24px_50px_rgba(0,0,0,0.9)] backdrop-blur-xl md:hidden">
-            <nav aria-label="Mobile landing sections" className="flex flex-col gap-1">
-              <a
-                href="#features"
-                onClick={(e) => handleAnchorClick(e, "features")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                Features
-              </a>
-              <a
-                href="#voice"
-                onClick={(e) => handleAnchorClick(e, "voice")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                Voice
-              </a>
-              <a
-                href="#folders"
-                onClick={(e) => handleAnchorClick(e, "folders")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                Folders
-              </a>
-              <a
-                href="#how-it-works"
-                onClick={(e) => handleAnchorClick(e, "how-it-works")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                How It Works
-              </a>
-              <a
-                href="#security"
-                onClick={(e) => handleAnchorClick(e, "security")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                Roles
-              </a>
-              <a
-                href="#faq"
-                onClick={(e) => handleAnchorClick(e, "faq")}
-                className="rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
-              >
-                FAQ
-              </a>
-              <button
-                type="button"
-                onClick={onSignInClick}
-                className="mt-1 rounded-lg bg-white px-3 py-2 text-center text-sm font-semibold text-black"
-              >
-                {comingSoon ? "Sign In" : "Sign In to Workspace"}
-              </button>
-            </nav>
-          </div>
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileNavOpen(false)}
+              className="fixed inset-0 top-16 z-40 bg-black/60 backdrop-blur-xs md:hidden"
+            />
+            <div className="absolute inset-x-0 top-full z-50 border-t border-white/10 bg-black/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_24px_50px_rgba(0,0,0,0.9)] backdrop-blur-xl md:hidden">
+              <nav aria-label="Mobile landing sections" className="flex flex-col gap-0.5">
+                <a
+                  href="#features"
+                  onClick={(e) => handleAnchorClick(e, "features")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  Features
+                </a>
+                <a
+                  href="#voice"
+                  onClick={(e) => handleAnchorClick(e, "voice")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  Voice
+                </a>
+                <a
+                  href="#folders"
+                  onClick={(e) => handleAnchorClick(e, "folders")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  Folders
+                </a>
+                <a
+                  href="#how-it-works"
+                  onClick={(e) => handleAnchorClick(e, "how-it-works")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="#security"
+                  onClick={(e) => handleAnchorClick(e, "security")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  Roles
+                </a>
+                <a
+                  href="#faq"
+                  onClick={(e) => handleAnchorClick(e, "faq")}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                >
+                  FAQ
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onSignInClick();
+                  }}
+                  className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-white px-4 text-center text-sm font-semibold text-black hover:bg-zinc-200"
+                >
+                  {comingSoon ? "Sign In" : "Sign In to Workspace"}
+                </button>
+              </nav>
+            </div>
+          </>
         ) : null}
       </header>
 
@@ -441,7 +459,7 @@ export function LandingPage({
         ref={heroRef}
         id="top"
         aria-label="QuoteKnit overview"
-        className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-black px-4 pt-24 pb-12 sm:px-6 sm:pb-16"
+        className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-black px-4 pt-24 pb-10 sm:px-6 sm:pb-16"
       >
         <motion.div
           style={
@@ -489,7 +507,7 @@ export function LandingPage({
             initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55 }}
-            className="bg-gradient-to-b from-white via-white to-zinc-400 bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl lg:text-6xl"
+            className="bg-gradient-to-b from-white via-white to-zinc-400 bg-clip-text text-[clamp(1.85rem,8.4vw,2.35rem)] leading-[1.12] font-semibold tracking-tight text-transparent sm:text-5xl lg:text-6xl"
           >
             Reply to Buyers First.
             <br />
@@ -523,7 +541,7 @@ export function LandingPage({
             <a
               href="#features"
               onClick={(e) => handleAnchorClick(e, "features")}
-              className="rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-medium text-zinc-200 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.08]"
+              className="inline-flex min-h-11 items-center rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-medium text-zinc-200 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.08]"
             >
               Explore Features
             </a>
@@ -539,7 +557,7 @@ export function LandingPage({
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.65, delay: 0.2 }}
-            className="relative mt-14 flex items-center justify-center will-change-transform sm:mt-16"
+            className="relative mt-10 flex items-center justify-center will-change-transform sm:mt-16"
           >
             <div
               aria-hidden="true"
@@ -636,7 +654,7 @@ export function LandingPage({
             seed={7}
             width={folderWidth}
             action="more"
-            labelPlacement="top-left"
+            labelPlacement={isMobile ? "bottom-left" : "top-left"}
             appear={false}
             files={QUOTE_FOLDER_FILES}
             menu={[
@@ -661,7 +679,7 @@ export function LandingPage({
             seed={11}
             width={folderWidth}
             action="none"
-            labelPlacement="top-right"
+            labelPlacement={isMobile ? "bottom-left" : "top-right"}
             appear={false}
             files={CATALOG_FOLDER_FILES}
             onFileSelect={(file) =>

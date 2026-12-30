@@ -391,22 +391,22 @@ export function RolesGuardrailsSection() {
               initial={
                 prefersReducedMotion
                   ? false
-                  : { opacity: 0, y: 20, filter: "blur(4px)" }
+                  : { opacity: 0, y: 18 }
               }
-              whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              viewport={{ once: false, amount: 0.4 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{
-                duration: 0.65,
+                duration: 0.45,
                 delay: Math.min(idx * 0.04, 0.16),
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="relative overflow-hidden rounded-3xl bg-[#050507] p-6"
+              className="relative overflow-hidden rounded-3xl bg-[#050507] p-5 sm:p-6"
             >
               <div
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 rounded-3xl opacity-55 ${beamClass}`}
               />
-              <div className="relative z-10 flex items-start gap-4">
+              <div className="relative z-10 flex items-start gap-3.5 sm:gap-4">
                 <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-white">
                   <svg
                     viewBox="0 0 20 20"
@@ -424,16 +424,16 @@ export function RolesGuardrailsSection() {
                         prefersReducedMotion ? false : { pathLength: 0 }
                       }
                       whileInView={{ pathLength: 1 }}
-                      viewport={{ once: false, amount: 0.4 }}
+                      viewport={{ once: true, amount: "some" }}
                       transition={{
-                        duration: 0.7,
+                        duration: 0.55,
                         ease: [0.22, 1, 0.36, 1],
                       }}
                     />
                   </svg>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <h3 className="text-base font-semibold text-white">
                       {step.title}
                     </h3>

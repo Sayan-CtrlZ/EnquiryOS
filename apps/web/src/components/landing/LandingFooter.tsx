@@ -66,14 +66,14 @@ export function LandingFooter({
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
+              className="mt-4 inline-flex min-h-10 items-center gap-2 liquid-glass rounded-full grayscale px-4 py-2 text-sm transition-colors hover:bg-white/10"
             >
               <Github aria-hidden="true" size={17} /> GitHub
               <ArrowUpRight aria-hidden="true" size={14} />
             </a>
           </div>
-          <nav aria-label="Product" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
-            <h3 className="mb-2 font-medium text-white">Product</h3>
+          <nav aria-label="Product" className="flex flex-col items-start gap-0.5 text-sm text-zinc-400">
+            <h3 className="mb-1.5 font-medium text-white">Product</h3>
             {sections.map(([label, id]) => (
               <a
                 key={id}
@@ -82,21 +82,21 @@ export function LandingFooter({
                   e.preventDefault();
                   onNavigate(id);
                 }}
-                className="hover:text-white"
+                className="inline-flex min-h-9 items-center hover:text-white"
               >
                 {label}
               </a>
             ))}
           </nav>
-          <nav aria-label="Resources" className="flex flex-col items-start gap-3 text-sm text-zinc-400">
-            <h3 className="mb-2 font-medium text-white">Resources</h3>
+          <nav aria-label="Resources" className="flex flex-col items-start gap-0.5 text-sm text-zinc-400">
+            <h3 className="mb-1.5 font-medium text-white">Resources</h3>
             {resources.map(([label, path]) => (
               <a
                 key={path}
                 href={`${REPO_URL}/blob/master/${path}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 hover:text-white"
+                className="inline-flex min-h-9 items-center gap-1 hover:text-white"
               >
                 {label} <ArrowUpRight aria-hidden="true" size={13} />
               </a>
@@ -111,13 +111,13 @@ export function LandingFooter({
             </span>
           </ParallaxOffset>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 md:py-5 text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-xs text-zinc-400 md:py-5">
           <span>© {new Date().getFullYear()} Sayan Shil</span>
           <a
             href={`${REPO_URL}/blob/master/LICENSE`}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-white"
+            className="inline-flex min-h-9 items-center hover:text-white"
           >
             MIT License
           </a>
@@ -127,7 +127,7 @@ export function LandingFooter({
               e.preventDefault();
               onNavigate("top");
             }}
-            className="ml-auto inline-flex items-center gap-2 hover:text-white"
+            className="ml-auto inline-flex min-h-9 items-center gap-2 hover:text-white"
           >
             Back to top <ArrowUp aria-hidden="true" size={15} />
           </a>

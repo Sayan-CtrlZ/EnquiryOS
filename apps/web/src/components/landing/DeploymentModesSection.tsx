@@ -128,7 +128,7 @@ function PricingCardBody({
   return (
     <div
       className={`flex h-full flex-col justify-between rounded-3xl border ${
-        compact ? "p-6 xl:p-7" : "p-7 sm:p-8"
+        compact ? "p-6 xl:p-7" : "p-6 sm:p-8"
       } ${
         option.highlighted
           ? "border-white/30 bg-white text-black shadow-[0_28px_80px_-20px_rgba(255,255,255,0.16)]"
@@ -227,7 +227,7 @@ function PricingCardBody({
           href={option.externalHref}
           target="_blank"
           rel="noreferrer"
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-white transition hover:border-white/30 hover:bg-white/[0.1]"
+          className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-white transition hover:border-white/30 hover:bg-white/[0.1]"
         >
           <span>{option.cta}</span>
           <ArrowUpRight className="size-4" />
@@ -236,7 +236,7 @@ function PricingCardBody({
         <button
           type="button"
           onClick={onActionClick}
-          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition ${
+          className={`mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition ${
             option.highlighted
               ? "bg-black text-white hover:bg-zinc-800"
               : "border border-white/15 bg-white/[0.05] text-white hover:border-white/30 hover:bg-white/[0.1]"
@@ -408,7 +408,7 @@ export function DeploymentModesSection({
               type="button"
               aria-pressed={active}
               onClick={() => setBilling(cycle)}
-              className={`relative rounded-full px-4 py-1.5 text-xs font-medium transition ${
+              className={`relative flex min-h-10 items-center rounded-full px-4 py-2 text-xs font-medium transition ${
                 active ? "text-black" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -495,13 +495,13 @@ export function DeploymentModesSection({
               initial={
                 prefersReducedMotion
                   ? false
-                  : { opacity: 0, y: 28, filter: "blur(5px)" }
+                  : { opacity: 0, y: 20 }
               }
-              whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              viewport={{ once: false, amount: 0.2 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{
-                duration: 0.65,
-                delay: idx === 1 ? 0 : 0.06,
+                duration: 0.48,
+                delay: idx === 1 ? 0 : 0.05,
                 ease: SMOOTH_EASE,
               }}
             >

@@ -685,14 +685,14 @@ export function EnquiryPreview() {
     >
       <style>{borderBeamCss}</style>
 
-      <div className="mx-auto flex max-w-7xl items-center px-5 py-16 sm:px-8 lg:sticky lg:top-16 lg:min-h-[calc(100svh-4rem)] lg:py-8">
+      <div className="mx-auto flex max-w-7xl items-center px-4 py-14 sm:px-8 sm:py-16 lg:sticky lg:top-16 lg:min-h-[calc(100svh-4rem)] lg:py-8">
         <motion.div
           style={
             !prefersReducedMotion && isDesktop
               ? { opacity: frameOpacity, scale: frameScale, y: frameY }
               : undefined
           }
-          className="relative w-full overflow-hidden rounded-[2rem] border border-white/[0.15] bg-[linear-gradient(180deg,rgba(8,8,10,0.98)_0%,rgba(4,4,6,0.99)_55%,rgba(2,2,3,1)_100%)] px-6 py-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_32px_90px_-30px_rgba(0,0,0,0.98)] will-change-transform sm:px-10 sm:py-12 lg:px-14 lg:py-14"
+          className="relative w-full overflow-hidden rounded-[2rem] border border-white/[0.15] bg-[linear-gradient(180deg,rgba(8,8,10,0.98)_0%,rgba(4,4,6,0.99)_55%,rgba(2,2,3,1)_100%)] px-4 py-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_32px_90px_-30px_rgba(0,0,0,0.98)] will-change-transform sm:px-10 sm:py-12 lg:px-14 lg:py-14"
         >
           {/* Restrained top ambience so the stage stays deep pitch obsidian */}
           <div
@@ -768,10 +768,10 @@ export function EnquiryPreview() {
                   onClick={() => handleUserSelect(index)}
                   animate={
                     pressing && !prefersReducedMotion
-                      ? { scale: 0.96, x: 4 }
-                      : { scale: 1, x: active && !prefersReducedMotion ? 4 : 0 }
+                      ? { scale: 0.96, x: isDesktop ? 4 : 0 }
+                      : { scale: 1, x: active && isDesktop && !prefersReducedMotion ? 4 : 0 }
                   }
-                  whileHover={prefersReducedMotion ? undefined : { x: 4 }}
+                  whileHover={prefersReducedMotion || !isDesktop ? undefined : { x: 4 }}
                   transition={{ type: "spring", stiffness: 360, damping: 28 }}
                   className="relative flex w-full items-center gap-4 overflow-hidden rounded-2xl px-4 py-4 text-left text-sm font-medium text-zinc-400 transition-colors hover:text-white aria-pressed:text-white"
                 >
@@ -1030,7 +1030,7 @@ export function EnquiryPreview() {
           />
           <div
             style={{ "--ep-accent": example.accent } as React.CSSProperties}
-            className="liquid-glass glass-panel relative flex min-h-[430px] flex-col justify-between overflow-hidden rounded-3xl bg-[#010102] p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.98)] sm:min-h-[470px] sm:p-11"
+            className="liquid-glass glass-panel relative flex min-h-[360px] flex-col justify-between overflow-hidden rounded-3xl bg-[#010102] p-5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.98)] sm:min-h-[470px] sm:p-11"
           >
             {/* Rotating conic border beam shifting softly to active channel color */}
             <div
@@ -1088,7 +1088,7 @@ export function EnquiryPreview() {
 
                   <motion.blockquote
                     variants={prefersReducedMotion ? undefined : STAGE_ITEM_VARIANTS}
-                    className="mt-6 text-2xl leading-[1.3] font-medium tracking-tight text-white sm:text-[28px]"
+                    className="mt-5 text-xl leading-[1.32] font-medium tracking-tight text-white sm:mt-6 sm:text-[28px]"
                   >
                     “{example.message}”
                   </motion.blockquote>

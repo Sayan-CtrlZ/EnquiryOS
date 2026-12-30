@@ -207,26 +207,11 @@ export function SalesDeskShowcase({
             initial={
               prefersReducedMotion
                 ? false
-                : {
-                    opacity: 0,
-                    x: -44,
-                    y: 28,
-                    rotateY: 22,
-                    rotateZ: -6,
-                    transformPerspective: 1000,
-                    filter: "blur(6px)",
-                  }
+                : { opacity: 0, x: -18, y: 18 }
             }
-            whileInView={{
-              opacity: 1,
-              x: 0,
-              y: 0,
-              rotateY: 0,
-              rotateZ: 0,
-              filter: "blur(0px)",
-            }}
-            viewport={{ once: false, amount: 0.25 }}
-            transition={{ duration: 0.75, ease: SMOOTH_EASE }}
+            whileInView={{ opacity: 1, x: 0, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.48, ease: SMOOTH_EASE }}
           >
             {leftCard}
           </motion.div>
@@ -235,26 +220,11 @@ export function SalesDeskShowcase({
             initial={
               prefersReducedMotion
                 ? false
-                : {
-                    opacity: 0,
-                    x: 44,
-                    y: 28,
-                    rotateY: -22,
-                    rotateZ: 6,
-                    transformPerspective: 1000,
-                    filter: "blur(6px)",
-                  }
+                : { opacity: 0, x: 18, y: 18 }
             }
-            whileInView={{
-              opacity: 1,
-              x: 0,
-              y: 0,
-              rotateY: 0,
-              rotateZ: 0,
-              filter: "blur(0px)",
-            }}
-            viewport={{ once: false, amount: 0.25 }}
-            transition={{ duration: 0.75, ease: SMOOTH_EASE }}
+            whileInView={{ opacity: 1, x: 0, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.48, ease: SMOOTH_EASE }}
           >
             {rightCard}
           </motion.div>

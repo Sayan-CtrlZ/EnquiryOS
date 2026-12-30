@@ -147,7 +147,7 @@ function SignInForm({ error, pending, onSignIn, onClearError }: Pick<AuthPagePro
                 setShowPassword(false);
                 onClearError();
               }}
-              className="flex min-h-10 items-center justify-center gap-1 rounded-xl text-xs text-zinc-400 transition hover:text-white aria-pressed:bg-white/10 aria-pressed:text-white aria-pressed:shadow-[inset_0_1px_1px_#ffffff26]"
+              className="flex min-h-11 items-center justify-center gap-1 rounded-xl text-[11px] text-zinc-400 transition hover:text-white aria-pressed:bg-white/10 aria-pressed:text-white aria-pressed:shadow-[inset_0_1px_1px_#ffffff26] sm:text-xs"
             >
               {email === account.email && <Check className="hidden size-3 sm:block" />}
               {account.role}
@@ -171,7 +171,7 @@ export function AuthPage(props: AuthPageProps) {
       </div>
       <header className="sticky top-0 z-30 bg-black/65 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <button type="button" onClick={() => onNavigate(null)} className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
+          <button type="button" onClick={() => onNavigate(null)} className="inline-flex min-h-10 items-center gap-2.5 text-[15px] font-semibold tracking-tight">
             <span className="grid size-8 place-items-center rounded-md bg-white text-black"><EnquiryOSIcon size={16} /></span>
             QuoteKnit
           </button>
@@ -182,13 +182,13 @@ export function AuthPage(props: AuthPageProps) {
               </button>
             ))}
           </nav>
-          <button type="button" className="liquid-glass rounded-full px-5 py-2.5 text-[13px] font-medium hover:bg-white/10" onClick={switchMode}>
+          <button type="button" className="liquid-glass inline-flex min-h-10 items-center rounded-full px-5 py-2.5 text-[13px] font-medium hover:bg-white/10" onClick={switchMode}>
             {signup ? "Sign in" : "Sign up"}
           </button>
         </div>
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-5">
-        <section aria-labelledby="auth-heading" className="liquid-glass auth-panel w-full max-w-[440px] space-y-7 rounded-[28px] p-6 sm:p-9">
+      <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <section aria-labelledby="auth-heading" className="liquid-glass auth-panel w-full max-w-[440px] space-y-6 rounded-[28px] p-5 sm:space-y-7 sm:p-9">
           <div className="text-center">
             <div className="liquid-glass mx-auto mb-5 grid size-14 place-items-center rounded-2xl">
               <EnquiryOSIcon size={29} strokeWidth={1.6} />
@@ -204,7 +204,7 @@ export function AuthPage(props: AuthPageProps) {
             <div role="status" className="grid justify-items-center gap-4 py-6 text-sm text-zinc-400"><LumaSpin />Checking your session…</div>
           ) : signup ? <AccessRequest onComingSoon={props.onComingSoon} /> : <SignInForm {...props} />}
         </section>
-        <button type="button" onClick={() => onNavigate(null)} className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white">
+        <button type="button" onClick={() => onNavigate(null)} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm text-zinc-400 hover:text-white">
           <ArrowLeft size={15} /> Back to home
         </button>
       </main>

@@ -20,7 +20,22 @@
 
   html {
     @apply font-sans;
-    scrollbar-gutter: stable;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+
+  .landing-page {
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -423,6 +438,10 @@ html:has(.landing-page):focus-within {
   .footer-brand a {
     margin-top: 0;
   }
+}
+
+.landing-page footer {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (max-height: 623px) {

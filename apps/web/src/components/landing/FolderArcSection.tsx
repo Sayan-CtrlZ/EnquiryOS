@@ -262,11 +262,11 @@ export function FolderArcSection({
                 initial={
                   prefersReducedMotion
                     ? false
-                    : { opacity: 0, x: fromSide * 44, y: 20, filter: "blur(5px)" }
+                    : { opacity: 0, x: fromSide * 18, y: 16 }
                 }
-                whileInView={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
-                viewport={{ once: false, amount: 0.25 }}
-                transition={{ duration: 0.7, ease: SMOOTH_EASE }}
+                whileInView={{ opacity: 1, x: 0, y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.48, ease: SMOOTH_EASE }}
                 className="grid w-full min-w-0 justify-items-center"
               >
                 {item}

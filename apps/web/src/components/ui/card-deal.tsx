@@ -195,7 +195,7 @@ export function CardDeal({
       const cols = phone ? 1 : Math.min(columns, n);
       const rows = Math.ceil(n / cols);
       const gap = phone ? 14 : Math.min(22, Math.max(12, W * 0.014));
-      const availW = Math.min(W * 0.9, 1100);
+      const availW = phone ? W * 0.86 : Math.min(W * 0.9, 1100);
       const availH = H * (1 - headroom - footroom);
       const w = phone
         ? Math.min(availW, 520)
@@ -261,22 +261,27 @@ export function CardDeal({
         const run = reduced ? 9 : (P - START - i * STEP) / FLIGHT;
         const t = clamp(run);
         // Rising from below its own corner, almost straight up into the cell, fast then settling.
+        const phone = W < 640;
+        const narrow = W < 380;
         const e = 1 - (1 - t) ** 1.45;
         const u = 1 - e;
         const from = {
-          x: g.x + s * W * 0.2,
+          x: g.x + s * W * (narrow ? 0.04 : phone ? 0.08 : 0.2),
           y: H / 2 + size.h * 0.75 + H * 0.08,
         };
-        const via = { x: g.x + s * W * 0.03, y: g.y + H * 0.3 };
+        const via = {
+          x: g.x + s * W * (narrow ? 0.01 : phone ? 0.015 : 0.03),
+          y: g.y + H * 0.3,
+        };
         const x = u * u * from.x + 2 * u * e * via.x + e * e * g.x;
         const y = u * u * from.y + 2 * u * e * via.y + e * e * g.y;
-        const z = Math.sin(Math.PI * t) * 140;
+        const z = Math.sin(Math.PI * t) * (phone ? 60 : 140);
         // It comes in nearly edge on and steeply turned (clockwise on the left, the other way on the right), and
         // untwists a little more slowly than it rises, so it's still turning as it lands.
         const v = (1 - t) ** 1.5;
-        const rx = 28 * v;
-        const ry = -s * 62 * v ** 1.3;
-        const rz = -s * 58 * v ** 1.2;
+        const rx = (narrow ? 14 : phone ? 20 : 28) * v;
+        const ry = -s * (narrow ? 20 : phone ? 36 : 62) * v ** 1.3;
+        const rz = -s * (narrow ? 12 : phone ? 24 : 58) * v ** 1.2;
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
         el.style.visibility = t <= 0 ? "hidden" : "visible";
 

@@ -174,6 +174,8 @@ function ScrubNode({
   );
 }
 
+const MobileShowcaseContext = React.createContext(false);
+
 function ScrubReveal({
   progress,
   range,
@@ -195,6 +197,7 @@ function ScrubReveal({
   className?: string;
   children: React.ReactNode;
 }) {
+  const isMobile = React.useContext(MobileShowcaseContext);
   const [start, end] = range;
   const span = Math.max(0.001, end - start);
   const opacity = useTransform(progress, (p) => smoothstep((p - start) / (span * 0.85)));
@@ -206,6 +209,24 @@ function ScrubReveal({
     const px = (1 - smoothstep((p - start) / span)) * blur;
     return px < 0.08 ? "none" : `blur(${px.toFixed(2)}px)`;
   });
+
+  if (isMobile) {
+    return (
+      <motion.div
+        initial={
+          reduced
+            ? false
+            : { opacity: 0, y: Math.min(Math.max(y, 0), 18), scale: scale < 1 ? 0.97 : 1 }
+        }
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: "some" }}
+        transition={{ duration: 0.42, ease: SMOOTH_EASE }}
+        className={className}
+      >
+        {children}
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
@@ -409,6 +430,17 @@ export const RetainerSolutionShowcase = React.forwardRef<
   const [hoveredCard, setHoveredCard] = useState<FeatureCardId | null>(null);
   const [hoveredChannelId, setHoveredChannelId] = useState<string | null>(null);
   const [hoveredStatusId, setHoveredStatusId] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false,
+  );
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const selectedTool =
     controlledTool !== undefined ? controlledTool : internalTool;
@@ -494,6 +526,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
     activeHighlightTool === "policies";
 
   return (
+    <MobileShowcaseContext.Provider value={isMobile}>
     <section
       ref={setSectionRef}
       aria-labelledby={`${uid}-heading`}
@@ -1747,6 +1780,7 @@ export const RetainerSolutionShowcase = React.forwardRef<
         </div>
       </div>
     </section>
+    </MobileShowcaseContext.Provider>
   );
 });
 

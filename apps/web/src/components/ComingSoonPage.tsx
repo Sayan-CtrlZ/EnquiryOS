@@ -22,7 +22,7 @@ export function ComingSoonPage({ onNavigateHome }: ComingSoonPageProps) {
           <button
             type="button"
             onClick={() => onNavigateHome()}
-            className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight"
+            className="inline-flex min-h-10 items-center gap-2.5 text-[15px] font-semibold tracking-tight"
           >
             <span className="grid size-8 place-items-center rounded-md bg-white text-black">
               <EnquiryOSIcon size={16} />
@@ -51,17 +51,17 @@ export function ComingSoonPage({ onNavigateHome }: ComingSoonPageProps) {
           <button
             type="button"
             onClick={() => onNavigateHome()}
-            className="liquid-glass rounded-full px-5 py-2.5 text-[13px] font-medium hover:bg-white/10"
+            className="liquid-glass inline-flex min-h-10 items-center rounded-full px-4 py-2.5 text-[13px] font-medium hover:bg-white/10 sm:px-5"
           >
             Back to home
           </button>
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <section
           aria-labelledby="coming-soon-heading"
-          className="liquid-glass auth-panel w-full max-w-[440px] space-y-6 rounded-[28px] p-7 text-center sm:p-10"
+          className="liquid-glass auth-panel w-full max-w-[440px] space-y-6 rounded-[28px] p-6 text-center sm:p-10"
         >
           <div className="liquid-glass mx-auto grid size-14 place-items-center rounded-2xl">
             <EnquiryOSIcon size={29} strokeWidth={1.6} />
